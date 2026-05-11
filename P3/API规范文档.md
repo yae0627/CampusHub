@@ -6,7 +6,7 @@
 
 ### 业务说明
 
-用户模块负责账号全生命周期管理。注册时绑定学号与校区；登录后下发 JWT Token 用于后续接口鉴权。普通用户可查看/修改个人资料、管理收藏与关注列表；管理员可查询用户列表并对违规账号执行启用/禁用操作。
+用户模块负责账号全生命周期管理。注册时绑定学号与校区；登录后下发 JWT Token 用于后续接口鉴权。普通用户可查看/修改个人资料、管理收藏与关注列表，并维护个人头像；管理员可查询用户列表并对违规账号执行启用/禁用操作。
 
 ### Interface: AuthController
 
@@ -60,93 +60,13 @@ class RegisterResponse {
     String studentId;
     String nickname;
     String campus;
-}
-```
+        List<Long> imageIds;
 
-#### 用户登录
-
-- API:
-```http request
-POST /api/auth/login
-```
-
-- Request Body:
-```json
-{
-  "studentId": "string (必填) - 学号",
-  "password": "string (必填) - 密码"
-}
-```
-
-- LoginRequest DTO:
-```java
-class LoginRequest {
-    String studentId;
-    String password;
-}
-```
-
-- Response:
-```json
-{
-  "code": 2000, 
-  "message": "登录成功",
-  "data": {
-    "userId": "string - 用户ID",
     "studentId": "string - 学号",
     "nickname": "string - 昵称",
     "campus": "string - 校区",
-    "token": "string - 认证令牌（可选）"
-  }
-}
-```
-
-- LonginResponse DTO:
-```java
-class LoginResponse {
-    String userId;
-    String studentId;
-    String nickname;
-    String campus;
-    string token; // 可选，后续用于认证
-}
-```
-
-#### 退出登录
-
-- API:
-```http request
-POST /api/auth/logout
-```
-
-- Response:
-```json
-{
-  "code": 2000, 
-  "message": "退出登录成功",
-  "data": null
-}
-```
-
-### Interface: UserController
-
-#### 获取当前用户个人资料
-- API:
-```http request
-GET /api/users/me
-```
-
-- Response:
-```json
-{
-  "code": 2000, 
-  "message": "获取个人资料成功",
-  "data": {
-    "userId": "string - 用户ID",
-    "studentId": "string - 学号",
-    "nickname": "string - 昵称",
-    "campus": "string - 校区",
-    "email": "string - 电子邮箱"
+    "email": "string - 电子邮箱",
+    "avatarUrl": "string - 头像URL"
   }
 }
 ```
@@ -159,45 +79,7 @@ class UserProfileResponse {
     String nickname;
     String campus;
     String email;
-}
-```
-
-#### 获取指定用户个人资料
-- API:
-```http request
-GET /api/users/{userId}
-```
-
-- Path Parameter:
-```json
-{
-  "userId": "string (必填) - 用户ID"
-}
-```
-
-- Response:
-```json
-{
-  "code": 2000, 
-  "message": "获取个人资料成功",
-  "data": {
-    "userId": "string - 用户ID",
-    "studentId": "string - 学号",
-    "nickname": "string - 昵称",
-    "campus": "string - 校区",
-    "email": "string - 电子邮箱"
-  }
-}
-```
-
-- UserProfileResponse DTO:
-```java
-class UserProfileResponse {
-    String userId;
-    String studentId;
-    String nickname;
-    String campus;
-    String email;
+  String avatarUrl;
 }
 ```
 
@@ -243,7 +125,8 @@ class UpdateUserProfileRequest {
     "studentId": "string - 学号",
     "nickname": "string - 昵称",
     "campus": "string - 校区",
-    "email": "string - 电子邮箱"
+    "email": "string - 电子邮箱",
+    "avatarUrl": "string - 头像URL"
   }
 }
 ```
@@ -256,6 +139,55 @@ class UpdateUserProfileResponse {
     String nickname;
     String campus;
     String email;
+    String avatarUrl;
+}
+```
+
+#### 更新用户头像
+
+- API:
+```http request
+PUT /api/users/{userId}/avatar
+```
+
+- Path Parameter:
+```json
+{
+  "userId": "string (必填) - 用户ID"
+}
+```
+
+- Request Body:
+```json
+{
+  "imageId": "long (必填) - 新头像图片ID（来自图片上传接口）"
+}
+```
+
+- UpdateUserAvatarRequest DTO:
+```java
+class UpdateUserAvatarRequest {
+    Long imageId;
+}
+```
+
+- Response:
+```json
+{
+  "code": 2000,
+  "message": "头像更新成功",
+  "data": {
+    "userId": "string - 用户ID",
+    "avatarUrl": "string - 最新头像URL"
+  }
+}
+```
+
+- UpdateUserAvatarResponse DTO:
+```java
+class UpdateUserAvatarResponse {
+    String userId;
+    String avatarUrl;
 }
 ```
 
@@ -477,6 +409,7 @@ interface UserApplicationService {
     UpdateUserProfileResponse updateUserProfile(Long userId, UpdateUserProfileRequest request);
     UserProfileResponse getUserProfile(Long userId);
     UserProfileResponse getCurrentUserProfile();
+    UpdateUserAvatarResponse updateUserAvatar(Long userId, UpdateUserAvatarRequest request);
     void updateUserPassword(Long userId, UpdateUserPasswordRequest request);
     void deleteUserAccount(Long userId);
 }
@@ -522,7 +455,8 @@ POST /api/contents/demands
   "reward": "number (必填) - 需求报酬",
   "deadline": "datetime (必填) - 需求截止时间",
   "isNeedAgree": "string (必填) - 接单是否需要需求方同意",
-    "campus": "string (可选) - 校区，默认为发布者所在校区"
+  "campus": "string (可选) - 校区，默认为发布者所在校区",
+  "imageIds": ["long"] - 附图ID列表（可选，来自图片上传接口）
 }
 ```
 
@@ -537,6 +471,7 @@ class CreateDemandRequest {
     LocalDateTime deadline;
     Boolean isNeedAgree;
     String campus; // 可选，默认为发布者所在校区
+  List<Long> imageIds;
 }
 ```
 
@@ -552,7 +487,13 @@ class CreateDemandRequest {
     "status": "string - 发布状态（DRAFT, PUBLISHED, DELETED）",
     "createdDate": "datetime - 创建时间",
     "isNeedAgree": "boolean - 接单是否需要需求方同意",
-    "campus": "string - 校区"
+    "campus": "string - 校区",
+    "images": [
+      {
+        "imageId": "long - 图片ID",
+        "url": "string - 图片访问URL"
+      }
+    ]
   }
 }
 ```
@@ -565,6 +506,7 @@ class CreateDemandResponse {
     Long authorId;
     String status;
     LocalDateTime createdDate;
+  List<ImageItemResponse> images;
 }
 ```
 
@@ -580,7 +522,8 @@ POST /api/contents/information
 {
   "title": "string (必填) - 信息标题",
   "description": "string (必填) - 信息描述",
-  "tags": ["string"] - 信息标签数组（如：失物招领、学习咨询等）"
+  "tags": ["string"] - 信息标签数组（如：失物招领、学习咨询等）",
+  "imageIds": ["long"] - 附图ID列表（可选，来自图片上传接口）
 }
 ```
 
@@ -590,6 +533,7 @@ class CreateInformationRequest {
     String title;
     String description;
     List<String> tags;
+  List<Long> imageIds;
 }
 ```
 
@@ -603,7 +547,13 @@ class CreateInformationRequest {
     "title": "string - 信息标题",
     "authorId": "long - 发布者ID",
     "status": "string - 发布状态",
-    "createdDate": "datetime - 创建时间"
+    "createdDate": "datetime - 创建时间",
+    "images": [
+      {
+        "imageId": "long - 图片ID",
+        "url": "string - 图片访问URL"
+      }
+    ]
   }
 }
 ```
@@ -616,6 +566,7 @@ class CreateInformationResponse {
     Long authorId;
     String status;
     LocalDateTime createdDate;
+  List<ImageItemResponse> images;
 }
 ```
 
@@ -693,6 +644,7 @@ class DemandListItemResponse {
     String campus;
     Long viewCount;
     Long favoriteCount;
+    List<ImageItemResponse> images;
     String demandStatus;   // OPEN, IN_PROGRESS, COMPLETED, CANCELED, EXPIRED
     String contentStatus;  // DRAFT, PUBLISHED, DELETED
     LocalDateTime createdDate;
@@ -766,6 +718,7 @@ class InformationListItemResponse {
     Long favoriteCount;
     Long likeCount;
     Long commentCount;
+    List<ImageItemResponse> images;
     String status;    // DRAFT, PUBLISHED, DELETED
     LocalDateTime createdDate;
 }
@@ -804,6 +757,12 @@ GET /api/contents/demands/{contentId}
     "campus": "string - 校区",
     "viewCount": "long - 浏览数",
     "favoriteCount": "long - 收藏数",
+    "images": [
+      {
+        "imageId": "long - 图片ID",
+        "url": "string - 图片访问URL"
+      }
+    ],
     "status": "string - 需求状态",
     "createdDate": "datetime - 创建时间",
     "updatedDate": "datetime - 更新时间"
@@ -827,6 +786,7 @@ class DemandDetailResponse {
     String campus;
     Long viewCount;
     Long favoriteCount;
+    List<ImageItemResponse> images;
     String demandStatus;   // OPEN, IN_PROGRESS, COMPLETED, CANCELED, EXPIRED
     String contentStatus;  // DRAFT, PUBLISHED, DELETED
     LocalDateTime createdDate;
@@ -864,6 +824,12 @@ GET /api/contents/information/{contentId}
     "favoriteCount": "long - 收藏数",
     "likeCount": "long - 点赞数",
     "commentCount": "long - 评论数",
+    "images": [
+      {
+        "imageId": "long - 图片ID",
+        "url": "string - 图片访问URL"
+      }
+    ],
     "status": "string - 信息状态",
     "createdDate": "datetime - 创建时间",
     "updatedDate": "datetime - 更新时间"
@@ -884,6 +850,7 @@ class InformationDetailResponse {
     Long favoriteCount;
     Long likeCount;
     Long commentCount;
+    List<ImageItemResponse> images;
     String status;    // DRAFT, PUBLISHED, DELETED
     LocalDateTime createdDate;
     LocalDateTime updatedDate;
@@ -2347,7 +2314,8 @@ POST /api/disputes
 ```json
 {
   "orderId": "long (必填) - 发起投诉的订单ID",
-  "reason": "string (必填) - 投诉原因，不超过1000字"
+  "reason": "string (必填) - 投诉原因，不超过1000字",
+  "imageIds": ["long"] - 证据图片ID列表（可选，来自图片上传接口）
 }
 ```
 
@@ -2356,6 +2324,7 @@ POST /api/disputes
 class CreateDisputeRequest {
     Long orderId;    // 必填
     String reason;  // 必填，不超过1000字
+  List<Long> imageIds;
 }
 ```
 
@@ -2370,6 +2339,12 @@ class CreateDisputeRequest {
     "complainantId": "long - 投诉人ID",
     "respondentId": "long - 被投诉人ID",
     "reason": "string - 投诉原因",
+    "images": [
+      {
+        "imageId": "long - 图片ID",
+        "url": "string - 图片访问URL"
+      }
+    ],
     "status": "string - 纠纷状态（OPEN/PROCESSING/RESOLVED/REJECTED）",
     "supportingCount": "integer - 支持票数",
     "opposingCount": "integer - 反对票数",
@@ -2387,6 +2362,7 @@ class DisputeDetailResponse {
     Long complainantId;
     Long respondentId;
     String reason;
+    List<ImageItemResponse> images;
     String resolution;         // 管理员裁定结论，裁定前为null
     DisputeStatus status;      // OPEN / PROCESSING / RESOLVED / REJECTED
     Integer supportingCount;
@@ -2700,7 +2676,8 @@ POST /api/reports
 {
   "targetId": "long (必填) - 被举报内容ID",
   "targetType": "string (必填) - 被举报内容类型：CONTENT / COMMENT / DISPUTE",
-  "reason": "string (必填) - 举报原因，不超过500字"
+  "reason": "string (必填) - 举报原因，不超过500字",
+  "imageIds": ["long"] - 证据图片ID列表（可选，来自图片上传接口）
 }
 ```
 
@@ -2710,6 +2687,7 @@ class CreateReportRequest {
     Long targetId;      // 必填
     TargetType targetType;  // CONTENT / COMMENT / DISPUTE
     String reason;      // 必填，不超过500字
+  List<Long> imageIds;
 }
 ```
 
@@ -2723,6 +2701,12 @@ class CreateReportRequest {
     "targetId": "long - 被举报内容ID",
     "targetType": "string - 被举报内容类型",
     "reason": "string - 举报原因",
+    "images": [
+      {
+        "imageId": "long - 图片ID",
+        "url": "string - 图片访问URL"
+      }
+    ],
     "status": "string - 举报状态（OPEN）",
     "createdDate": "datetime - 提交时间"
   }
@@ -2738,9 +2722,131 @@ class ReportDetailResponse {
     Long targetId;
     TargetType targetType;  // CONTENT / COMMENT / DISPUTE
     String reason;
+    List<ImageItemResponse> images;
     ReportStatus status;    // OPEN / RESOLVED / REJECTED
     LocalDateTime createdDate;
     LocalDateTime resolvedDate;
+}
+```
+
+---
+
+## 九、图片
+
+### 业务说明
+
+图片模块是跨域公共能力，统一承载图片元数据与文件生命周期。业务对象（头像、需求附图、纠纷证据、举报证据）只关联 `imageId`，避免重复上传与冗余存储。
+
+### Interface: ImageController
+
+#### 上传图片
+
+- API:
+```http request
+POST /api/images
+```
+
+- 权限: 需登录
+
+- Request Body:
+```json
+{
+  "fileName": "string (必填) - 文件名",
+  "mimeType": "string (必填) - MIME类型，仅支持 image/*",
+  "size": "long (必填) - 文件大小（字节），上限10MB",
+  "base64Content": "string (必填) - 图片Base64内容"
+}
+```
+
+- UploadImageRequest DTO:
+```java
+class UploadImageRequest {
+    String fileName;
+    String mimeType;
+    Long size;
+    String base64Content;
+}
+```
+
+- Response:
+```json
+{
+  "code": 2000,
+  "message": "上传成功",
+  "data": {
+    "imageId": "long - 图片ID",
+    "url": "string - 图片访问URL",
+    "name": "string - 文件名",
+    "size": "long - 文件大小（字节）",
+    "mimeType": "string - MIME类型",
+    "uploadedDate": "datetime - 上传时间"
+  }
+}
+```
+
+#### 获取图片元数据
+
+- API:
+```http request
+GET /api/images/{imageId}
+```
+
+- 权限: 需登录
+
+- Path Variable: `imageId` - 图片ID
+
+- Response: 同 `ImageItemResponse`
+
+#### 删除图片
+
+- API:
+```http request
+DELETE /api/images/{imageId}
+```
+
+- 权限: 需登录；仅上传者或管理员可删除
+
+- Path Variable: `imageId` - 图片ID
+
+- Response:
+```json
+{
+  "code": 2000,
+  "message": "图片删除成功",
+  "data": null
+}
+```
+
+- ImageItemResponse DTO（通用）:
+```java
+class ImageItemResponse {
+    Long imageId;
+    String url;
+    String name;
+    Long size;
+    String mimeType;
+    String description;
+    LocalDateTime uploadedDate;
+}
+```
+
+### Application: ImageApplicationService
+
+```java
+interface ImageApplicationService {
+    ImageItemResponse upload(UploadImageRequest request, Long currentUserId);
+    ImageItemResponse getById(Long imageId, Long currentUserId);
+    void delete(Long imageId, Long currentUserId);
+}
+```
+
+### Domain: ImageRepository
+
+```java
+interface ImageRepository {
+    Optional<Image> findById(Long imageId);
+    void save(Image image);
+    void deleteById(Long imageId);
 }
 ```
 
@@ -3259,5 +3365,126 @@ interface ConversationRepository {
     List<Conversation> findByUserId(Long userId, int page, int pageSize);
     long countByUserId(Long userId);
     void save(Conversation conversation);
+}
+```
+
+---
+
+## 九、图片
+
+### 业务说明
+
+图片模块是跨域公共能力，统一承载图片元数据与文件生命周期。业务对象（头像、需求附图、纠纷证据、举报证据）只关联 `imageId`，避免重复上传与冗余存储。
+
+### Interface: ImageController
+
+#### 上传图片
+
+- API:
+```http request
+POST /api/images
+```
+
+- 权限: 需登录
+
+- Request Body:
+```json
+{
+  "fileName": "string (必填) - 文件名",
+  "mimeType": "string (必填) - MIME类型，仅支持 image/*",
+  "size": "long (必填) - 文件大小（字节），上限10MB",
+  "base64Content": "string (必填) - 图片Base64内容"
+}
+```
+
+- UploadImageRequest DTO:
+```java
+class UploadImageRequest {
+    String fileName;
+    String mimeType;
+    Long size;
+    String base64Content;
+}
+```
+
+- Response:
+```json
+{
+  "code": 2000,
+  "message": "上传成功",
+  "data": {
+    "imageId": "long - 图片ID",
+    "url": "string - 图片访问URL",
+    "name": "string - 文件名",
+    "size": "long - 文件大小（字节）",
+    "mimeType": "string - MIME类型",
+    "uploadedDate": "datetime - 上传时间"
+  }
+}
+```
+
+#### 获取图片元数据
+
+- API:
+```http request
+GET /api/images/{imageId}
+```
+
+- 权限: 需登录
+
+- Path Variable: `imageId` - 图片ID
+
+- Response: 同 `ImageItemResponse`
+
+#### 删除图片
+
+- API:
+```http request
+DELETE /api/images/{imageId}
+```
+
+- 权限: 需登录；仅上传者或管理员可删除
+
+- Path Variable: `imageId` - 图片ID
+
+- Response:
+```json
+{
+  "code": 2000,
+  "message": "图片删除成功",
+  "data": null
+}
+```
+
+- ImageItemResponse DTO（通用）:
+```java
+class ImageItemResponse {
+    Long imageId;
+    String url;
+    String name;
+    Long size;
+    String mimeType;
+    String description;
+    LocalDateTime uploadedDate;
+}
+```
+
+### Application: ImageApplicationService
+
+```java
+interface ImageApplicationService {
+    ImageItemResponse upload(UploadImageRequest request, Long currentUserId);
+    ImageItemResponse getById(Long imageId, Long currentUserId);
+    void delete(Long imageId, Long currentUserId);
+}
+```
+
+### Domain: ImageRepository
+
+```java
+interface ImageRepository {
+    Optional<Image> findById(Long imageId);
+    void save(Image image);
+    void deleteById(Long imageId);
 }
 ```

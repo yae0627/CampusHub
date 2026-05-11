@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
 	nickname VARCHAR(64) NOT NULL COMMENT '昵称',
 	campus ENUM('GULOU', 'PUKOU', 'XIANLIN', 'SUZHOU') NOT NULL COMMENT '校区',
 	email VARCHAR(128) NULL COMMENT '邮箱',
+	avatar_url VARCHAR(500) NULL COMMENT '头像URL',
 	identity ENUM('REGULAR', 'HIGH_CREDIT', 'ADMIN') NOT NULL DEFAULT 'REGULAR' COMMENT '身份',
 	status ENUM('NORMAL', 'BANNED', 'LOCKED', 'DEACTIVATED') NOT NULL DEFAULT 'NORMAL' COMMENT '用户状态',
 	
@@ -373,6 +374,77 @@ CREATE TABLE IF NOT EXISTS messages (
 		FOREIGN KEY (receiver_id) REFERENCES users(user_id)
 		ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='消息表';
+
+CREATE TABLE IF NOT EXISTS images (
+	image_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '图片ID',
+	uploader_id BIGINT UNSIGNED NOT NULL COMMENT '上传者ID',
+	url VARCHAR(500) NOT NULL COMMENT '图片URL',
+	name VARCHAR(255) NOT NULL COMMENT '图片文件名',
+	size BIGINT UNSIGNED NOT NULL COMMENT '图片文件大小(字节)',
+	mime_type VARCHAR(64) NOT NULL COMMENT '文件类型(如image/jpeg)',
+	description VARCHAR(500) NULL COMMENT '图片描述',
+	created_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
+	
+    PRIMARY KEY (image_id),
+	KEY idx_images_uploader_created (uploader_id, created_date),
+	CONSTRAINT fk_images_uploader
+		FOREIGN KEY (uploader_id) REFERENCES users(user_id)
+		ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='图片表';
+
+CREATE TABLE IF NOT EXISTS content_images (
+	relation_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '关联ID',
+	content_id BIGINT UNSIGNED NOT NULL COMMENT '内容ID',
+	image_id BIGINT UNSIGNED NOT NULL COMMENT '图片ID',
+	display_order TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '显示顺序',
+	created_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '关联时间',
+	
+    PRIMARY KEY (relation_id),
+	UNIQUE KEY uk_content_images_content_image (content_id, image_id),
+	KEY idx_content_images_image (image_id),
+	CONSTRAINT fk_content_images_content
+		FOREIGN KEY (content_id) REFERENCES contents(content_id)
+		ON DELETE CASCADE ON UPDATE CASCADE,
+	CONSTRAINT fk_content_images_image
+		FOREIGN KEY (image_id) REFERENCES images(image_id)
+		ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='内容图片关联表';
+
+CREATE TABLE IF NOT EXISTS dispute_images (
+	relation_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '关联ID',
+	dispute_id BIGINT UNSIGNED NOT NULL COMMENT '纠纷ID',
+	image_id BIGINT UNSIGNED NOT NULL COMMENT '图片ID',
+	display_order TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '显示顺序',
+	created_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '关联时间',
+	
+    PRIMARY KEY (relation_id),
+	UNIQUE KEY uk_dispute_images_dispute_image (dispute_id, image_id),
+	KEY idx_dispute_images_image (image_id),
+	CONSTRAINT fk_dispute_images_dispute
+		FOREIGN KEY (dispute_id) REFERENCES disputes(dispute_id)
+		ON DELETE CASCADE ON UPDATE CASCADE,
+	CONSTRAINT fk_dispute_images_image
+		FOREIGN KEY (image_id) REFERENCES images(image_id)
+		ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='纠纷图片关联表';
+
+CREATE TABLE IF NOT EXISTS report_images (
+	relation_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '关联ID',
+	report_id BIGINT UNSIGNED NOT NULL COMMENT '举报ID',
+	image_id BIGINT UNSIGNED NOT NULL COMMENT '图片ID',
+	display_order TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '显示顺序',
+	created_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '关联时间',
+	
+    PRIMARY KEY (relation_id),
+	UNIQUE KEY uk_report_images_report_image (report_id, image_id),
+	KEY idx_report_images_image (image_id),
+	CONSTRAINT fk_report_images_report
+		FOREIGN KEY (report_id) REFERENCES reports(report_id)
+		ON DELETE CASCADE ON UPDATE CASCADE,
+	CONSTRAINT fk_report_images_image
+		FOREIGN KEY (image_id) REFERENCES images(image_id)
+		ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='举报图片关联表';
 
 ALTER TABLE conversations
 	ADD CONSTRAINT fk_conversations_last_message
