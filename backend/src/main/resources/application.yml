@@ -1,24 +1,25 @@
+server:
+  port: 8080 # 后端运行的端口
+
 spring:
   application:
     name: backend
+
   datasource:
-    url: jdbc:mysql://localhost:3306/campushub?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    # 1. 数据库类型、本地地址 (localhost) 以及我们刚建的库名 (campushub)
+    url: jdbc:mysql://localhost:3306/campushub?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    # 2. 默认的管理员用户名
     username: root
+    # 3. 你刚刚重置成功的密码
     password: 123456
+    # 4. MySQL 8.0+ 固定的驱动程序名称
     driver-class-name: com.mysql.cj.jdbc.Driver
+
   jpa:
     hibernate:
-      ddl-auto: none
-    show-sql: true
+      # 启动时自动比对实体类，自动在 MySQL 里帮你把 orders 表建好
+      ddl-auto: update
+    show-sql: true # 允许在控制台打印自动生成的 SQL 语句，方便调试
     properties:
       hibernate:
-        format_sql: true
-
-app:
-  security:
-    jwt:
-      secret: CampusHubJwtSecretKeyForDevOnly123456
-      expiration-seconds: 7200
-  image:
-    storage-dir: ./uploads/images
-    public-base-url: /uploads/images
+        dialect: org.hibernate.dialect.MySQLDialect

@@ -9,13 +9,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class BackendApplication {
 
-	/**
-	 * 启动 Spring Boot 应用。
-	 *
-	 * @param args 启动参数
-	 */
-	public static void main(String[] args) {
-		SpringApplication.run(BackendApplication.class, args);
-	}
+    /**
+     * 启动 Spring Boot 应用。
+     *
+     * @param args 启动参数
+     */
+    public static void main(String[] args) {
+        SpringApplication.run(BackendApplication.class, args);
+    }
 
 }
