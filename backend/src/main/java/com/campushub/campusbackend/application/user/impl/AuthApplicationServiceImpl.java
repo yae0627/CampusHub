@@ -80,8 +80,14 @@ public class AuthApplicationServiceImpl implements AuthApplicationService {
 		if (isBlank(request.getStudentId())) {
 			throw new BusinessException(ErrorCode.AUTH_REGISTER_INPUT_BLANK, "学号不能为空");
 		}
+		if (!request.getStudentId().trim().matches("\\d{9}")) {
+			throw new BusinessException(ErrorCode.VALIDATION_STUDENT_ID_FORMAT);
+		}
 		if (isBlank(request.getPassword())) {
 			throw new BusinessException(ErrorCode.AUTH_REGISTER_INPUT_BLANK, "密码不能为空");
+		}
+		if (!isStrongPassword(request.getPassword())) {
+			throw new BusinessException(ErrorCode.VALIDATION_PASSWORD_WEAK);
 		}
 		if (isBlank(request.getConfirmPassword())) {
 			throw new BusinessException(ErrorCode.AUTH_REGISTER_INPUT_BLANK, "确认密码不能为空");
@@ -95,6 +101,18 @@ public class AuthApplicationServiceImpl implements AuthApplicationService {
 		if (isBlank(request.getCampus())) {
 			throw new BusinessException(ErrorCode.AUTH_REGISTER_INPUT_BLANK, "校区不能为空");
 		}
+	}
+
+	private boolean isStrongPassword(String password) {
+		if (password == null || password.length() < 8) {
+			return false;
+		}
+		int categories = 0;
+		if (password.matches(".*[A-Z].*")) categories++;
+		if (password.matches(".*[a-z].*")) categories++;
+		if (password.matches(".*\\d.*")) categories++;
+		if (password.matches(".*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?`~].*")) categories++;
+		return categories >= 2;
 	}
 
 	private Campus parseCampus(String campusText) {

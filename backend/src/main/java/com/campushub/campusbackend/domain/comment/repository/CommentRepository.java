@@ -13,9 +13,11 @@ public interface CommentRepository {
 
     List<Comment> findTopLevelByTarget(Long targetId, String targetType, int page, int pageSize);
 
-    List<Comment> findRepliesByParentId(Long parentCommentId);
+    List<Comment> findRepliesByParentId(Long parentCommentId, int page, int pageSize);
 
     long countTopLevelByTarget(Long targetId, String targetType);
+
+    long countRepliesByParentId(Long parentCommentId);
 
     void save(Comment comment);
 

@@ -29,8 +29,8 @@ public enum ErrorCode {
     VALIDATION_PASSWORD_WEAK(40156, "密码不符合要求"),
 
     // 修改密码
-    AUTH_OLD_PASSWORD_INCORRECT(40157, "旧密码错误"),
-    AUTH_NEW_PASSWORD_MISMATCH(40158, "新输入的两次密码不匹配"),
+    AUTH_OLD_PASSWORD_INCORRECT(40159, "旧密码错误"),
+    AUTH_NEW_PASSWORD_MISMATCH(40160, "新输入的两次密码不匹配"),
     AUTH_PASSWORD_INPUT_BLANK(40162, "输入不能为空"),
 
     // 账户注销

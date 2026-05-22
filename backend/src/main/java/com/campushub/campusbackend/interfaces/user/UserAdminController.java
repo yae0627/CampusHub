@@ -1,13 +1,11 @@
 package com.campushub.campusbackend.interfaces.user;
 
+import com.campushub.campusbackend.application.common.AuthContextService;
 import com.campushub.campusbackend.application.user.dto.request.AdminUserListQuery;
 import com.campushub.campusbackend.application.user.dto.request.UpdateUserStatusRequest;
 import com.campushub.campusbackend.application.user.dto.response.AdminUserPageResponse;
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserStatusResponse;
 import com.campushub.campusbackend.application.user.service.UserAdminApplicationService;
-import com.campushub.campusbackend.common.exception.BusinessException;
-import com.campushub.campusbackend.common.exception.ErrorCode;
-import com.campushub.campusbackend.domain.user.service.TokenService;
 import com.campushub.campusbackend.interfaces.common.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,14 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/users")
 public class UserAdminController {
     private final UserAdminApplicationService userAdminApplicationService;
-    private final TokenService tokenService;
+    private final AuthContextService authContextService;
 
     public UserAdminController(
         UserAdminApplicationService userAdminApplicationService,
-        TokenService tokenService
+        AuthContextService authContextService
     ) {
         this.userAdminApplicationService = userAdminApplicationService;
-        this.tokenService = tokenService;
+        this.authContextService = authContextService;
     }
 
     @GetMapping
@@ -57,28 +55,7 @@ public class UserAdminController {
     }
 
     private Long requireCurrentUserId(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-        if (!tokenService.validateToken(token)) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-        Long currentUserId = tokenService.resolveUserId(token);
-        if (currentUserId == null) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-        return currentUserId;
-    }
-
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader == null || authorizationHeader.isBlank()) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_MISSING, "认证令牌缺失");
-        }
-
-        String prefix = "Bearer ";
-        if (authorizationHeader.startsWith(prefix)) {
-            return authorizationHeader.substring(prefix.length()).trim();
-        }
-
-        return authorizationHeader.trim();
+        return authContextService.resolve(authorizationHeader).getUserId();
     }
 }
 

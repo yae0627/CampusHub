@@ -1,5 +1,7 @@
 package com.campushub.campusbackend.interfaces.user;
 
+import com.campushub.campusbackend.application.common.AuthContext;
+import com.campushub.campusbackend.application.common.AuthContextService;
 import com.campushub.campusbackend.application.user.dto.request.UpdateUserAvatarRequest;
 import com.campushub.campusbackend.application.user.dto.request.UpdateUserPasswordRequest;
 import com.campushub.campusbackend.application.user.dto.request.UpdateUserProfileRequest;
@@ -7,8 +9,6 @@ import com.campushub.campusbackend.application.user.dto.response.UpdateUserAvata
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserProfileResponse;
 import com.campushub.campusbackend.application.user.dto.response.UserProfileResponse;
 import com.campushub.campusbackend.application.user.service.UserApplicationService;
-import com.campushub.campusbackend.common.exception.BusinessException;
-import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.user.service.TokenService;
 import com.campushub.campusbackend.interfaces.common.ApiResponse;
 import org.springframework.http.ResponseEntity;
@@ -28,10 +28,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/users")
 public class UserController {
     private final UserApplicationService userApplicationService;
+    private final AuthContextService authContextService;
     private final TokenService tokenService;
 
-    public UserController(UserApplicationService userApplicationService, TokenService tokenService) {
+    public UserController(UserApplicationService userApplicationService, AuthContextService authContextService, TokenService tokenService) {
         this.userApplicationService = userApplicationService;
+        this.authContextService = authContextService;
         this.tokenService = tokenService;
     }
 
@@ -92,37 +94,14 @@ public class UserController {
         @PathVariable Long userId,
         @RequestHeader(name = "Authorization", required = false) String authorizationHeader
     ) {
-        String token = extractToken(authorizationHeader);
-        Long currentUserId = requireCurrentUserId(authorizationHeader);
-        userApplicationService.deleteUserAccount(currentUserId, userId);
-        tokenService.invalidateToken(token);
+        AuthContext authContext = authContextService.resolve(authorizationHeader);
+        userApplicationService.deleteUserAccount(authContext.getUserId(), userId);
+        tokenService.invalidateToken(authContextService.extractToken(authorizationHeader));
         return ResponseEntity.ok(ApiResponse.success("账户已注销", null));
     }
 
     private Long requireCurrentUserId(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-        if (!tokenService.validateToken(token)) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-        Long currentUserId = tokenService.resolveUserId(token);
-        if (currentUserId == null) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-        return currentUserId;
-    }
-
-
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader == null || authorizationHeader.isBlank()) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_MISSING, "认证令牌缺失");
-        }
-
-        String prefix = "Bearer ";
-        if (authorizationHeader.startsWith(prefix)) {
-            return authorizationHeader.substring(prefix.length()).trim();
-        }
-
-        return authorizationHeader.trim();
+        return authContextService.resolve(authorizationHeader).getUserId();
     }
 }
 

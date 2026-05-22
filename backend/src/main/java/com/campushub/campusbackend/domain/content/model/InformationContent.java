@@ -15,6 +15,24 @@ public class InformationContent extends Content {
         this.commentCount = 0L;
     }
 
+    public void incrementLikeCount() {
+        this.likeCount = (likeCount == null ? 0L : likeCount) + 1;
+    }
+
+    public void decrementLikeCount() {
+        long current = likeCount == null ? 0L : likeCount;
+        this.likeCount = Math.max(0L, current - 1);
+    }
+
+    public void incrementCommentCount() {
+        this.commentCount = (commentCount == null ? 0L : commentCount) + 1;
+    }
+
+    public void decrementCommentCount() {
+        long current = commentCount == null ? 0L : commentCount;
+        this.commentCount = Math.max(0L, current - 1);
+    }
+
     public Long getLikeCount() {
         return likeCount;
     }

@@ -38,6 +38,10 @@ public interface ContentApplicationService {
 
     FavoritePageResponse listFavorites(Long currentUserId, FavoriteListQuery query);
 
+    void deleteDemand(Long currentUserId, Long contentId);
+
+    void deleteInformation(Long currentUserId, Long contentId);
+
     LikeResponse likeInformation(Long currentUserId, Long contentId);
 
     LikeResponse unlikeInformation(Long currentUserId, Long contentId);

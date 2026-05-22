@@ -70,6 +70,13 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
         Comment comment = Comment.create(targetType, targetId, author.getUserId(), parentCommentId, text);
         commentRepository.save(comment);
 
+        if (targetType == CommentTargetType.CONTENT && parentCommentId == null) {
+            contentRepository.findInformationById(targetId).ifPresent(information -> {
+                information.incrementCommentCount();
+                contentRepository.saveInformation(information);
+            });
+        }
+
         CreateCommentResponse response = new CreateCommentResponse();
         response.setCommentId(comment.getCommentId());
         response.setTargetId(comment.getTargetId());
@@ -108,6 +115,33 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
     }
 
     @Override
+    public CommentPageResponse listReplies(Long parentCommentId, int page, int pageSize) {
+        if (parentCommentId == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "parentCommentId cannot be null");
+        }
+        if (!commentRepository.existsById(parentCommentId)) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "parent comment not found");
+        }
+        int safePage = page <= 0 ? 1 : page;
+        int safePageSize = pageSize <= 0 ? 10 : pageSize;
+
+        List<Comment> replies = commentRepository.findRepliesByParentId(parentCommentId, safePage, safePageSize);
+        long total = commentRepository.countRepliesByParentId(parentCommentId);
+
+        List<CommentListItemResponse> items = new ArrayList<>();
+        for (Comment comment : replies) {
+            items.add(toListItem(comment));
+        }
+
+        CommentPageResponse response = new CommentPageResponse();
+        response.setItems(items);
+        response.setTotal(total);
+        response.setPage(safePage);
+        response.setPageSize(safePageSize);
+        return response;
+    }
+
+    @Override
     public void deleteComment(Long currentUserId, Long commentId) {
         User currentUser = requireUser(currentUserId);
         Comment comment = commentRepository.findById(commentId)
@@ -117,6 +151,13 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
         }
         comment.markDeleted();
         commentRepository.save(comment);
+
+        if (comment.getTargetType() == CommentTargetType.CONTENT && comment.getParentCommentId() == null) {
+            contentRepository.findInformationById(comment.getTargetId()).ifPresent(information -> {
+                information.decrementCommentCount();
+                contentRepository.saveInformation(information);
+            });
+        }
     }
 
     @Override
@@ -165,21 +206,7 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
         response.setStatus(comment.getStatus().name());
         response.setCreatedDate(comment.getCreatedDate());
 
-        List<Comment> replies = commentRepository.findRepliesByParentId(comment.getCommentId());
-        List<CommentReplyResponse> replyResponses = new ArrayList<>();
-        for (Comment reply : replies) {
-            CommentReplyResponse replyResponse = new CommentReplyResponse();
-            replyResponse.setCommentId(reply.getCommentId());
-            replyResponse.setParentCommentId(reply.getParentCommentId());
-            replyResponse.setAuthorId(reply.getAuthorId());
-            replyResponse.setAuthorName(resolveAuthorName(reply.getAuthorId()));
-            replyResponse.setText(buildDisplayText(reply));
-            replyResponse.setLikeCount(reply.getLikeCount());
-            replyResponse.setCreatedDate(reply.getCreatedDate());
-            replyResponses.add(replyResponse);
-        }
-        response.setReplies(replyResponses);
-        response.setReplyCount((long) replyResponses.size());
+        response.setReplyCount(commentRepository.countRepliesByParentId(comment.getCommentId()));
         return response;
     }
 

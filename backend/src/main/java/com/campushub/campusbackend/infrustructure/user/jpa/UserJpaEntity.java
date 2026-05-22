@@ -33,6 +33,9 @@ public class UserJpaEntity {
     @Column(name = "email", length = 128)
     private String email;
 
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "identity", nullable = false)
     private Identity identity;
@@ -63,6 +66,8 @@ public class UserJpaEntity {
     public void setCampus(Campus campus) { this.campus = campus; }
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+    public String getAvatarUrl() { return avatarUrl; }
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
     public Identity getIdentity() { return identity; }
     public void setIdentity(Identity identity) { this.identity = identity; }
     public UserStatus getStatus() { return status; }

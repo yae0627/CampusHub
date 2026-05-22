@@ -63,14 +63,17 @@ public class AuthService {
         String safePassword = requireNonBlank(rawPassword, "rawPassword");
 
         User user = userRepository.findByStudentId(safeStudentId)
-            .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-
-        if (!user.canLogin()) {
-            throw new BusinessException(ErrorCode.USER_BANNED);
-        }
+            .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_LOGIN_FAILED));
 
         if (!passwordService.matches(safePassword, user.getPasswordHash())) {
             throw new BusinessException(ErrorCode.AUTH_LOGIN_FAILED);
+        }
+
+        if (!user.canLogin()) {
+            if (user.getStatus() == com.campushub.campusbackend.domain.user.enums.UserStatus.BANNED) {
+                throw new BusinessException(ErrorCode.USER_BANNED);
+            }
+            throw new BusinessException(ErrorCode.USER_LOCKED);
         }
 
         user.recordLogin(LocalDateTime.now());

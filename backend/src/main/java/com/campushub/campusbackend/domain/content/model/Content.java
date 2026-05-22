@@ -42,6 +42,10 @@ public abstract class Content {
         this.favoriteCount = Math.max(0L, current - 1);
     }
 
+    public void incrementViewCount() {
+        this.viewCount = (viewCount == null ? 0L : viewCount) + 1;
+    }
+
     public Long getContentId() {
         return contentId;
     }

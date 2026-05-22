@@ -50,4 +50,24 @@ public interface UserRepository {
 	 * @return 保存后的用户
 	 */
 	User save(User user);
+
+	/**
+	 * 分页查询用户列表。
+	 *
+	 * @param keyword 关键字（模糊匹配学号、昵称、邮箱）
+	 * @param status 用户状态筛选，为空则查询全部
+	 * @param page 页码（从1开始）
+	 * @param pageSize 每页数量
+	 * @return 用户列表
+	 */
+	List<User> findUsers(String keyword, com.campushub.campusbackend.domain.user.enums.UserStatus status, int page, int pageSize);
+
+	/**
+	 * 统计符合条件的用户总数。
+	 *
+	 * @param keyword 关键字
+	 * @param status 用户状态筛选
+	 * @return 总数
+	 */
+	long countUsers(String keyword, com.campushub.campusbackend.domain.user.enums.UserStatus status);
 }

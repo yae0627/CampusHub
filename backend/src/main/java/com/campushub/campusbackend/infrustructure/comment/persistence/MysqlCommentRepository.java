@@ -45,8 +45,11 @@ public class MysqlCommentRepository implements CommentRepository {
     }
 
     @Override
-    public List<Comment> findRepliesByParentId(Long parentCommentId) {
-        return jpaRepository.findByParentCommentIdOrderByCreatedDateAsc(parentCommentId)
+    public List<Comment> findRepliesByParentId(Long parentCommentId, int page, int pageSize) {
+        int safePage = Math.max(page - 1, 0);
+        int safePageSize = pageSize <= 0 ? 10 : pageSize;
+        Pageable pageable = PageRequest.of(safePage, safePageSize, Sort.by(Sort.Direction.ASC, "createdDate"));
+        return jpaRepository.findByParentCommentId(parentCommentId, pageable)
             .stream()
             .map(this::toDomain)
             .toList();
@@ -56,6 +59,11 @@ public class MysqlCommentRepository implements CommentRepository {
     public long countTopLevelByTarget(Long targetId, String targetType) {
         CommentTargetType type = parseTargetType(targetType);
         return jpaRepository.countByTargetTypeAndTargetIdAndParentCommentIdIsNull(type, targetId);
+    }
+
+    @Override
+    public long countRepliesByParentId(Long parentCommentId) {
+        return jpaRepository.countByParentCommentId(parentCommentId);
     }
 
     @Override

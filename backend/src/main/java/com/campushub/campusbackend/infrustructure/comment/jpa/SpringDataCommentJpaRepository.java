@@ -19,6 +19,8 @@ public interface SpringDataCommentJpaRepository extends JpaRepository<CommentJpa
 
     long countByTargetTypeAndTargetIdAndParentCommentIdIsNull(CommentTargetType targetType, Long targetId);
 
-    List<CommentJpaEntity> findByParentCommentIdOrderByCreatedDateAsc(Long parentCommentId);
+    Page<CommentJpaEntity> findByParentCommentId(Long parentCommentId, Pageable pageable);
+
+    long countByParentCommentId(Long parentCommentId);
 }
 

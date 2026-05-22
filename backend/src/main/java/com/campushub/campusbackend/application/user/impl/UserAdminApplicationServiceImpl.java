@@ -11,9 +11,7 @@ import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.user.enums.Identity;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
@@ -35,26 +33,17 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
         int page = safeQuery.getPage() == null || safeQuery.getPage() < 1 ? 1 : safeQuery.getPage();
         int pageSize = safeQuery.getPageSize() == null || safeQuery.getPageSize() < 1 ? 20 : safeQuery.getPageSize();
         String keyword = trimToNull(safeQuery.getKeyword());
-        String loweredKeyword = keyword == null ? null : keyword.toLowerCase(Locale.ROOT);
 
-        List<User> filteredUsers = userRepository.findAll().stream()
-            .filter(user -> safeQuery.getStatus() == null || user.getStatus() == safeQuery.getStatus())
-            .filter(user -> loweredKeyword == null
-                || containsIgnoreCase(user.getStudentId(), loweredKeyword)
-                || containsIgnoreCase(user.getNickname(), loweredKeyword)
-                || containsIgnoreCase(user.getEmail(), loweredKeyword))
-            .sorted(Comparator.comparing(User::getRegistrationDate, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
-            .toList();
+        List<User> users = userRepository.findUsers(keyword, safeQuery.getStatus(), page, pageSize);
+        long total = userRepository.countUsers(keyword, safeQuery.getStatus());
 
-        int fromIndex = Math.min((page - 1) * pageSize, filteredUsers.size());
-        int toIndex = Math.min(fromIndex + pageSize, filteredUsers.size());
-        List<AdminUserListItemResponse> items = filteredUsers.subList(fromIndex, toIndex).stream()
+        List<AdminUserListItemResponse> items = users.stream()
             .map(this::toListItemResponse)
             .toList();
 
         AdminUserPageResponse response = new AdminUserPageResponse();
         response.setItems(items);
-        response.setTotal(filteredUsers.size());
+        response.setTotal(total);
         response.setPage(page);
         response.setPageSize(pageSize);
         return response;
@@ -105,10 +94,6 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
         }
         String trimmed = text.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private boolean containsIgnoreCase(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 
     private AdminUserListItemResponse toListItemResponse(User user) {

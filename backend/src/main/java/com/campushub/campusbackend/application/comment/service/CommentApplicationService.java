@@ -14,6 +14,8 @@ public interface CommentApplicationService {
 
     CommentPageResponse listComments(Long targetId, String targetType, int page, int pageSize);
 
+    CommentPageResponse listReplies(Long parentCommentId, int page, int pageSize);
+
     void deleteComment(Long currentUserId, Long commentId);
 
     CommentLikeResponse likeComment(Long currentUserId, Long commentId);

@@ -1,5 +1,6 @@
 package com.campushub.campusbackend.interfaces.content;
 
+import com.campushub.campusbackend.application.common.AuthContextService;
 import com.campushub.campusbackend.application.content.dto.request.CreateDemandRequest;
 import com.campushub.campusbackend.application.content.dto.request.CreateInformationRequest;
 import com.campushub.campusbackend.application.content.dto.request.DemandListQuery;
@@ -15,9 +16,6 @@ import com.campushub.campusbackend.application.content.dto.response.InformationD
 import com.campushub.campusbackend.application.content.dto.response.InformationPageResponse;
 import com.campushub.campusbackend.application.content.dto.response.LikeResponse;
 import com.campushub.campusbackend.application.content.service.ContentApplicationService;
-import com.campushub.campusbackend.common.exception.BusinessException;
-import com.campushub.campusbackend.common.exception.ErrorCode;
-import com.campushub.campusbackend.domain.user.service.TokenService;
 import com.campushub.campusbackend.interfaces.common.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,11 +35,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class ContentController {
     private final ContentApplicationService contentApplicationService;
-    private final TokenService tokenService;
+    private final AuthContextService authContextService;
 
-    public ContentController(ContentApplicationService contentApplicationService, TokenService tokenService) {
+    public ContentController(ContentApplicationService contentApplicationService, AuthContextService authContextService) {
         this.contentApplicationService = contentApplicationService;
-        this.tokenService = tokenService;
+        this.authContextService = authContextService;
     }
 
     @PostMapping("/contents/demands")
@@ -80,7 +78,7 @@ public class ContentController {
             query.setPage(page);
         }
         if (pageSize != null) {
-            query.setPageSize(pageSize);
+            query.setPageSize(Math.min(pageSize, 20));
         }
         DemandPageResponse response = contentApplicationService.listDemands(query);
         return ResponseEntity.ok(ApiResponse.success("获取需求列表成功", response));
@@ -100,7 +98,7 @@ public class ContentController {
             query.setPage(page);
         }
         if (pageSize != null) {
-            query.setPageSize(pageSize);
+            query.setPageSize(Math.min(pageSize, 20));
         }
         InformationPageResponse response = contentApplicationService.listInformation(query);
         return ResponseEntity.ok(ApiResponse.success("获取信息列表成功", response));
@@ -136,6 +134,26 @@ public class ContentController {
         Long currentUserId = requireCurrentUserId(authorizationHeader);
         contentApplicationService.removeFavorite(currentUserId, contentId);
         return ResponseEntity.ok(ApiResponse.success("取消收藏成功", null));
+    }
+
+    @DeleteMapping("/contents/demands/{contentId}")
+    public ResponseEntity<ApiResponse<Void>> deleteDemand(
+        @PathVariable Long contentId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        contentApplicationService.deleteDemand(currentUserId, contentId);
+        return ResponseEntity.ok(ApiResponse.success("删除成功", null));
+    }
+
+    @DeleteMapping("/contents/information/{contentId}")
+    public ResponseEntity<ApiResponse<Void>> deleteInformation(
+        @PathVariable Long contentId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        contentApplicationService.deleteInformation(currentUserId, contentId);
+        return ResponseEntity.ok(ApiResponse.success("删除成功", null));
     }
 
     @PostMapping("/contents/information/{contentId}/like")
@@ -181,27 +199,6 @@ public class ContentController {
     }
 
     private Long requireCurrentUserId(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-        if (!tokenService.validateToken(token)) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-        Long currentUserId = tokenService.resolveUserId(token);
-        if (currentUserId == null) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-        return currentUserId;
-    }
-
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader == null || authorizationHeader.isBlank()) {
-            throw new BusinessException(ErrorCode.AUTH_TOKEN_MISSING, "认证令牌缺失");
-        }
-
-        String prefix = "Bearer ";
-        if (authorizationHeader.startsWith(prefix)) {
-            return authorizationHeader.substring(prefix.length()).trim();
-        }
-
-        return authorizationHeader.trim();
+        return authContextService.resolve(authorizationHeader).getUserId();
     }
 }

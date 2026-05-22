@@ -8,7 +8,6 @@ import com.campushub.campusbackend.application.comment.service.CommentApplicatio
 import com.campushub.campusbackend.application.common.AuthContextService;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
-import com.campushub.campusbackend.domain.user.service.TokenService;
 import com.campushub.campusbackend.interfaces.common.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -47,14 +46,24 @@ public class CommentController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<CommentPageResponse>> listComments(
-        @RequestParam Long targetId,
-        @RequestParam String targetType,
+        @RequestParam(name = "targetId", required = false) Long targetId,
+        @RequestParam(name = "targetType", required = false) String targetType,
+        @RequestParam(name = "parentCommentId", required = false) Long parentCommentId,
         @RequestParam(name = "page", required = false) Integer page,
         @RequestParam(name = "pageSize", required = false) Integer pageSize
     ) {
         int safePage = page == null ? 1 : page;
         int safePageSize = pageSize == null ? 10 : pageSize;
-        CommentPageResponse response = commentApplicationService.listComments(targetId, targetType, safePage, safePageSize);
+
+        CommentPageResponse response;
+        if (parentCommentId != null) {
+            response = commentApplicationService.listReplies(parentCommentId, safePage, safePageSize);
+        } else if (targetId != null && targetType != null) {
+            response = commentApplicationService.listComments(targetId, targetType, safePage, safePageSize);
+        } else {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                "请提供 targetId+targetType 或 parentCommentId");
+        }
         return ResponseEntity.ok(ApiResponse.success("获取评论列表成功", response));
     }
 

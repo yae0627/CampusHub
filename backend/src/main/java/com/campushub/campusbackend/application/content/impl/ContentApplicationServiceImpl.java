@@ -23,6 +23,7 @@ import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.content.enums.ContentStatus;
 import com.campushub.campusbackend.domain.content.enums.ContentType;
+import com.campushub.campusbackend.domain.content.enums.DemandStatus;
 import com.campushub.campusbackend.domain.content.model.DemandContent;
 import com.campushub.campusbackend.domain.content.model.Favorite;
 import com.campushub.campusbackend.domain.content.model.InformationContent;
@@ -138,6 +139,8 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         DemandContent demand = contentRepository.findDemandById(contentId)
             .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
         ensureContentVisible(demand.getStatus());
+        demand.incrementViewCount();
+        contentRepository.saveDemand(demand);
         Optional<User> author = userRepository.findById(demand.getAuthorId());
 
         DemandDetailResponse response = new DemandDetailResponse();
@@ -167,6 +170,8 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         InformationContent information = contentRepository.findInformationById(contentId)
             .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
         ensureContentVisible(information.getStatus());
+        information.incrementViewCount();
+        contentRepository.saveInformation(information);
         Optional<User> author = userRepository.findById(information.getAuthorId());
 
         InformationDetailResponse response = new InformationDetailResponse();
@@ -558,14 +563,42 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     }
 
     @Override
+    public void deleteDemand(Long currentUserId, Long contentId) {
+        User user = requireUser(currentUserId);
+        DemandContent demand = contentRepository.findDemandById(contentId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
+        ensureContentVisible(demand.getStatus());
+        if (!demand.getAuthorId().equals(user.getUserId())) {
+            throw new BusinessException(ErrorCode.CONTENT_ACCESS_DENIED);
+        }
+        if (demand.getDemandStatus() == DemandStatus.IN_PROGRESS) {
+            throw new BusinessException(ErrorCode.DEMAND_ALREADY_ASSIGNED);
+        }
+        demand.setStatus(ContentStatus.DELETED);
+        contentRepository.saveDemand(demand);
+    }
+
+    @Override
+    public void deleteInformation(Long currentUserId, Long contentId) {
+        User user = requireUser(currentUserId);
+        InformationContent information = contentRepository.findInformationById(contentId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
+        ensureContentVisible(information.getStatus());
+        if (!information.getAuthorId().equals(user.getUserId())) {
+            throw new BusinessException(ErrorCode.CONTENT_ACCESS_DENIED);
+        }
+        information.setStatus(ContentStatus.DELETED);
+        contentRepository.saveInformation(information);
+    }
+
+    @Override
     public LikeResponse likeInformation(Long currentUserId, Long contentId) {
         User user = requireUser(currentUserId);
         InformationContent information = contentRepository.findInformationById(contentId)
             .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
         if (!informationLikeRepository.existsByUserIdAndContentId(user.getUserId(), contentId)) {
             informationLikeRepository.save(user.getUserId(), contentId);
-            long currentCount = information.getLikeCount() == null ? 0L : information.getLikeCount();
-            information.setLikeCount(currentCount + 1);
+            information.incrementLikeCount();
             contentRepository.saveInformation(information);
         }
         return buildLikeResponse(information);
@@ -578,9 +611,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
         if (informationLikeRepository.existsByUserIdAndContentId(user.getUserId(), contentId)) {
             informationLikeRepository.deleteByUserIdAndContentId(user.getUserId(), contentId);
-            long currentCount = information.getLikeCount() == null ? 0L : information.getLikeCount();
-            long nextCount = Math.max(0L, currentCount - 1);
-            information.setLikeCount(nextCount);
+            information.decrementLikeCount();
             contentRepository.saveInformation(information);
         }
         return buildLikeResponse(information);

@@ -90,6 +90,9 @@ public class UserApplicationServiceImpl implements UserApplicationService {
         if (!newPassword.equals(confirmNewPassword)) {
             throw new BusinessException(ErrorCode.AUTH_NEW_PASSWORD_MISMATCH);
         }
+        if (!isStrongPassword(newPassword)) {
+            throw new BusinessException(ErrorCode.VALIDATION_PASSWORD_WEAK);
+        }
         if (!passwordService.matches(currentPassword, user.getPasswordHash())) {
             throw new BusinessException(ErrorCode.AUTH_OLD_PASSWORD_INCORRECT);
         }
@@ -136,6 +139,18 @@ public class UserApplicationServiceImpl implements UserApplicationService {
         } catch (Exception ex) {
             throw new IllegalArgumentException("invalid campus: " + campusText);
         }
+    }
+
+    private boolean isStrongPassword(String password) {
+        if (password == null || password.length() < 8) {
+            return false;
+        }
+        int categories = 0;
+        if (password.matches(".*[A-Z].*")) categories++;
+        if (password.matches(".*[a-z].*")) categories++;
+        if (password.matches(".*\\d.*")) categories++;
+        if (password.matches(".*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?`~].*")) categories++;
+        return categories >= 2;
     }
 
     private String trimToNull(String text) {
