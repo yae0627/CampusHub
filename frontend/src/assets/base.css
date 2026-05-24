@@ -1,53 +1,62 @@
 /* color palette from <https://github.com/vuejs/theme> */
 :root {
-  --vt-c-white: #ffffff;
-  --vt-c-white-soft: #f8f8f8;
-  --vt-c-white-mute: #f2f2f2;
+  /* Brand */
+  --brand-100: #f0f4fc;
+  --brand-500: #6f1d5f;
+  --brand-600: #511246;
+  --brand-accent: #902685;
 
-  --vt-c-black: #181818;
-  --vt-c-black-soft: #222222;
-  --vt-c-black-mute: #282828;
+  /* Neutral */
+  --bg-page: #f7f7f9;
+  --bg-soft: #f2f0f8;
+  --bg-mute: #ece9f3;
+  --bg-card: #ffffff;
+  --line-default: #e6e7eb;
+  --line-strong: #c9c2d7;
+  --text-primary: #1f2430;
+  --text-secondary: #667085;
 
-  --vt-c-indigo: #2c3e50;
+  /* Semantic */
+  --success: #12b76a;
+  --warning: #f79009;
+  --error: #d92d20;
+  --success-soft: #ecfdf3;
+  --success-border: #b4ebc8;
+  --success-text: #12643a;
+  --error-soft: #fff1f2;
+  --error-border: #ffc7cd;
+  --error-text: #9b1d2a;
+  --text-inverse: #ffffff;
+  --overlay-mask: rgba(18, 24, 42, 0.45);
+  --surface-card-translucent: rgba(255, 255, 255, 0.82);
+  --surface-card-elevated: rgba(255, 255, 255, 0.96);
 
-  --vt-c-divider-light-1: rgba(60, 60, 60, 0.29);
-  --vt-c-divider-light-2: rgba(60, 60, 60, 0.12);
-  --vt-c-divider-dark-1: rgba(84, 84, 84, 0.65);
-  --vt-c-divider-dark-2: rgba(84, 84, 84, 0.48);
+  /* Effects */
+  --shadow-card: 0 24px 58px rgba(37, 57, 95, 0.14);
+  --shadow-panel: 0 18px 30px rgba(42, 60, 92, 0.12);
+  --shadow-strong: 0 26px 60px rgba(37, 57, 95, 0.16);
+  --shadow-primary: 0 12px 20px rgba(111, 44, 143, 0.22);
+  --focus-ring: 0 0 0 4px rgba(111, 44, 143, 0.14);
 
-  --vt-c-text-light-1: var(--vt-c-indigo);
-  --vt-c-text-light-2: rgba(60, 60, 60, 0.66);
-  --vt-c-text-dark-1: var(--vt-c-white);
-  --vt-c-text-dark-2: rgba(235, 235, 235, 0.64);
-}
+  /* Surface gradients */
+  --surface-glow-top: rgba(207, 193, 232, 0.8);
+  --surface-glow-bottom: rgba(255, 233, 212, 0.8);
+  --surface-gradient-start: #ffffff;
+  --surface-gradient-mid: #f6edf5;
+  --surface-gradient-end: #fbf7fc;
 
-/* semantic color variables for this project */
-:root {
-  --color-background: var(--vt-c-white);
-  --color-background-soft: var(--vt-c-white-soft);
-  --color-background-mute: var(--vt-c-white-mute);
-
-  --color-border: var(--vt-c-divider-light-2);
-  --color-border-hover: var(--vt-c-divider-light-1);
-
-  --color-heading: var(--vt-c-text-light-1);
-  --color-text: var(--vt-c-text-light-1);
-
+  /* Semantic aliases used by existing pages */
+  --color-background: var(--bg-page);
+  --color-background-soft: var(--bg-soft);
+  --color-background-mute: var(--bg-mute);
+  --color-border: rgba(31, 36, 48, 0.12);
+  --color-border-hover: rgba(31, 36, 48, 0.24);
+  --color-heading: var(--text-primary);
+  --color-text: var(--text-secondary);
+  --color-primary: var(--brand-500);
+  --color-primary-hover: var(--brand-600);
+  --color-primary-soft: var(--brand-100);
   --section-gap: 160px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: var(--vt-c-black);
-    --color-background-soft: var(--vt-c-black-soft);
-    --color-background-mute: var(--vt-c-black-mute);
-
-    --color-border: var(--vt-c-divider-dark-2);
-    --color-border-hover: var(--vt-c-divider-dark-1);
-
-    --color-heading: var(--vt-c-text-dark-1);
-    --color-text: var(--vt-c-text-dark-2);
-  }
 }
 
 *,
@@ -67,20 +76,27 @@ body {
     background-color 0.5s;
   line-height: 1.6;
   font-family:
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    Oxygen,
-    Ubuntu,
-    Cantarell,
-    "Fira Sans",
-    "Droid Sans",
-    "Helvetica Neue",
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", sans-serif;
   font-size: 15px;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+input {
+  color: inherit;
+}
+
+*::selection {
+  background: rgba(111, 44, 143, 0.18);
 }
