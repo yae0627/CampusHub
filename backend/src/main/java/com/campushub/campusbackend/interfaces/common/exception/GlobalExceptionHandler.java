@@ -23,6 +23,12 @@ public class GlobalExceptionHandler {
             .body(ApiResponse.fail(ex.getCode(), ex.getMessage()));
     }
 
+    /**
+     * 判断错误码是否属于令牌类错误。
+     *
+     * @param code 错误码
+     * @return true 表示令牌非法、缺失、过期或已登出
+     */
     private boolean isTokenError(int code) {
         return code >= 40100 && code <= 40103;
     }

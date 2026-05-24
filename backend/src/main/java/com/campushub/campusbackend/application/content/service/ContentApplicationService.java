@@ -20,29 +20,113 @@ import com.campushub.campusbackend.application.content.dto.response.LikeResponse
  */
 public interface ContentApplicationService {
 
+    /**
+     * 发布需求。
+     *
+     * @param currentUserId 当前用户ID
+     * @param request 需求内容请求
+     * @return 发布结果
+     */
     CreateDemandResponse publishDemand(Long currentUserId, CreateDemandRequest request);
 
+    /**
+     * 发布资讯。
+     *
+     * @param currentUserId 当前用户ID
+     * @param request 资讯内容请求
+     * @return 发布结果
+     */
     CreateInformationResponse publishInformation(Long currentUserId, CreateInformationRequest request);
 
+    /**
+     * 获取需求详情。
+     *
+     * @param contentId 内容ID
+     * @return 需求详情
+     */
     DemandDetailResponse getDemandDetail(Long contentId);
 
+    /**
+     * 获取资讯详情。
+     *
+     * @param contentId 内容ID
+     * @return 资讯详情
+     */
     InformationDetailResponse getInformationDetail(Long contentId);
 
+    /**
+     * 分页查询需求列表。
+     *
+     * @param query 查询条件
+     * @return 需求分页数据
+     */
     DemandPageResponse listDemands(DemandListQuery query);
 
+    /**
+     * 分页查询资讯列表。
+     *
+     * @param query 查询条件
+     * @return 资讯分页数据
+     */
     InformationPageResponse listInformation(InformationListQuery query);
 
+    /**
+     * 添加收藏。
+     *
+     * @param currentUserId 当前用户ID
+     * @param contentId 内容ID
+     * @return 收藏结果
+     */
     FavoriteResponse addFavorite(Long currentUserId, Long contentId);
 
+    /**
+     * 取消收藏。
+     *
+     * @param currentUserId 当前用户ID
+     * @param contentId 内容ID
+     */
     void removeFavorite(Long currentUserId, Long contentId);
 
+    /**
+     * 分页查询收藏列表。
+     *
+     * @param currentUserId 当前用户ID
+     * @param query 查询条件
+     * @return 收藏分页数据
+     */
     FavoritePageResponse listFavorites(Long currentUserId, FavoriteListQuery query);
 
+    /**
+     * 删除需求。
+     *
+     * @param currentUserId 当前用户ID
+     * @param contentId 内容ID
+     */
     void deleteDemand(Long currentUserId, Long contentId);
 
+    /**
+     * 删除资讯。
+     *
+     * @param currentUserId 当前用户ID
+     * @param contentId 内容ID
+     */
     void deleteInformation(Long currentUserId, Long contentId);
 
+    /**
+     * 点赞资讯。
+     *
+     * @param currentUserId 当前用户ID
+     * @param contentId 内容ID
+     * @return 点赞结果
+     */
     LikeResponse likeInformation(Long currentUserId, Long contentId);
 
+    /**
+     * 取消点赞资讯。
+     *
+     * @param currentUserId 当前用户ID
+     * @param contentId 内容ID
+     * @return 取消点赞结果
+     */
     LikeResponse unlikeInformation(Long currentUserId, Long contentId);
 }

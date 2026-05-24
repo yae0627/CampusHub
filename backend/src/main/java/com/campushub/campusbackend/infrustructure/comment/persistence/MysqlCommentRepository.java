@@ -82,6 +82,12 @@ public class MysqlCommentRepository implements CommentRepository {
         return jpaRepository.existsById(commentId);
     }
 
+    /**
+     * 将 JPA 实体转换为评论领域模型。
+     *
+     * @param entity 评论 JPA 实体
+     * @return 评论领域模型
+     */
     private Comment toDomain(CommentJpaEntity entity) {
         Comment comment = new Comment();
         comment.setCommentId(entity.getCommentId());
@@ -97,6 +103,12 @@ public class MysqlCommentRepository implements CommentRepository {
         return comment;
     }
 
+    /**
+     * 将评论领域模型转换为 JPA 实体。
+     *
+     * @param comment 评论领域模型
+     * @return 评论 JPA 实体
+     */
     private CommentJpaEntity toEntity(Comment comment) {
         CommentJpaEntity entity = new CommentJpaEntity();
         entity.setCommentId(comment.getCommentId());
@@ -112,6 +124,12 @@ public class MysqlCommentRepository implements CommentRepository {
         return entity;
     }
 
+    /**
+     * 将字符串类型的目标类型解析为枚举，为空时默认返回 CONTENT。
+     *
+     * @param targetType 目标类型字符串
+     * @return 评论目标类型枚举
+     */
     private CommentTargetType parseTargetType(String targetType) {
         if (targetType == null) {
             return CommentTargetType.CONTENT;

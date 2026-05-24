@@ -16,10 +16,24 @@ public class Image {
     private String description;
     private LocalDateTime uploadedDate;
 
+    /**
+     * 创建图片实例，记录当前时间为上传时间。
+     */
     public Image() {
         this.uploadedDate = LocalDateTime.now();
     }
 
+    /**
+     * 静态工厂方法，创建上传图片实例。
+     *
+     * @param uploaderId 上传者ID
+     * @param url 图片URL
+     * @param name 图片名称
+     * @param size 文件大小（字节）
+     * @param mimeType 文件MIME类型
+     * @param description 图片描述
+     * @return 新创建的图片实例
+     */
     public static Image uploadImage(Long uploaderId, String url, String name, Long size, String mimeType, String description) {
         Image image = new Image();
         image.setUploaderId(uploaderId);
@@ -31,10 +45,20 @@ public class Image {
         return image;
     }
 
+    /**
+     * 校验是否为合法的图片类型。
+     *
+     * @return true 表示 MIME 类型以 image/ 开头
+     */
     public boolean isValidImageType() {
         return mimeType != null && mimeType.toLowerCase().startsWith("image/");
     }
 
+    /**
+     * 计算文件大小，单位MB。
+     *
+     * @return 文件大小（MB），如果 size 为空则返回 null
+     */
     public Double getFileSizeInMB() {
         if (size == null) {
             return null;

@@ -16,6 +16,13 @@ public class AuthService {
     private final PasswordService passwordService;
     private final TokenService tokenService;
 
+    /**
+     * 创建认证领域服务。
+     *
+     * @param userRepository 用户仓储
+     * @param passwordService 密码服务
+     * @param tokenService 令牌服务
+     */
     public AuthService(UserRepository userRepository, PasswordService passwordService, TokenService tokenService) {
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository cannot be null");
         this.passwordService = Objects.requireNonNull(passwordService, "passwordService cannot be null");

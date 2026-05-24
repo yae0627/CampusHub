@@ -4,7 +4,6 @@ import com.campushub.campusbackend.application.comment.dto.request.CreateComment
 import com.campushub.campusbackend.application.comment.dto.response.CommentLikeResponse;
 import com.campushub.campusbackend.application.comment.dto.response.CommentListItemResponse;
 import com.campushub.campusbackend.application.comment.dto.response.CommentPageResponse;
-import com.campushub.campusbackend.application.comment.dto.response.CommentReplyResponse;
 import com.campushub.campusbackend.application.comment.dto.response.CreateCommentResponse;
 import com.campushub.campusbackend.application.comment.service.CommentApplicationService;
 import com.campushub.campusbackend.common.exception.BusinessException;
@@ -22,7 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**

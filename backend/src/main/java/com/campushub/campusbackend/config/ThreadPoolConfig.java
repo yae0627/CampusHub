@@ -11,9 +11,15 @@ import java.util.concurrent.ScheduledExecutorService;
 @Configuration
 public class ThreadPoolConfig {
 
-    @Bean(destroyMethod = "shutdown") // 💡 确保 Tomcat 关闭时，线程池能够优雅退出，不留僵尸线程
+    /**
+     * 创建订单超时调度线程池。
+     * <p>
+     * 核心线程数为 4，线程以守护模式运行，确保应用关闭时优雅退出。
+     *
+     * @return 可调度线程池
+     */
+    @Bean(destroyMethod = "shutdown")
     public ScheduledExecutorService orderTimeoutScheduler() {
-        // 创建一个核心线程数为 4 的可调度线程池，并定制线程命名格式
         return Executors.newScheduledThreadPool(4, runnable -> {
             Thread thread = new Thread(runnable);
             thread.setName("campushub-timeout-worker-");

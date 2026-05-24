@@ -26,6 +26,13 @@ public class JwtTokenService implements TokenService {
     private final long expirationSeconds;
     private final Set<String> revokedTokens = ConcurrentHashMap.newKeySet();
 
+    /**
+     * 构造 JWT 令牌服务。
+     *
+     * @param secret           用于签名 JWT 的密钥字符串，长度至少为 32 个字符
+     * @param expirationSeconds JWT 过期时间（秒），必须大于 0
+     * @throws IllegalArgumentException 如果 secret 长度不足 32 或 expirationSeconds 不大于 0
+     */
     public JwtTokenService(
         @Value("${app.security.jwt.secret}") String secret,
         @Value("${app.security.jwt.expiration-seconds:7200}") long expirationSeconds
@@ -101,11 +108,24 @@ public class JwtTokenService implements TokenService {
         revokedTokens.add(requireNonBlank(token));
     }
 
+    /**
+     * 解析 JWT 令牌并提取 Claims。
+     *
+     * @param token JWT 令牌字符串
+     * @return 解析后的 Claims 对象
+     */
     private Claims parseClaims(String token) {
         return Jwts.parser().verifyWith((javax.crypto.SecretKey) signingKey).build()
             .parseSignedClaims(token).getPayload();
     }
 
+    /**
+     * 校验令牌不为 null 且不为空白，返回去除首尾空白后的值。
+     *
+     * @param value 待校验的令牌字符串
+     * @return 去除首尾空白后的令牌字符串
+     * @throws IllegalArgumentException 如果 value 为 null 或空白
+     */
     private String requireNonBlank(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("token cannot be blank");

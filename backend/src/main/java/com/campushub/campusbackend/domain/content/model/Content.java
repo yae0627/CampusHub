@@ -24,6 +24,11 @@ public abstract class Content {
     private LocalDateTime createdDate;
     private LocalDateTime updatedDate;
 
+    /**
+     * 创建指定类型的内容实例，初始为已发布状态。
+     *
+     * @param contentType 内容类型
+     */
     protected Content(ContentType contentType) {
         this.contentType = Objects.requireNonNull(contentType, "contentType cannot be null");
         this.status = ContentStatus.PUBLISHED;
@@ -33,15 +38,24 @@ public abstract class Content {
         this.updatedDate = LocalDateTime.now();
     }
 
+    /**
+     * 收藏数加一。
+     */
     public void increaseFavoriteCount() {
         this.favoriteCount = (favoriteCount == null ? 0L : favoriteCount) + 1;
     }
 
+    /**
+     * 收藏数减一，最低为0。
+     */
     public void decreaseFavoriteCount() {
         long current = favoriteCount == null ? 0L : favoriteCount;
         this.favoriteCount = Math.max(0L, current - 1);
     }
 
+    /**
+     * 浏览数加一。
+     */
     public void incrementViewCount() {
         this.viewCount = (viewCount == null ? 0L : viewCount) + 1;
     }

@@ -36,6 +36,12 @@ public class MysqlImageRepository implements ImageRepository {
         jpaRepository.deleteById(imageId);
     }
 
+    /**
+     * 将 JPA 实体转换为图片领域模型。
+     *
+     * @param entity 图片 JPA 实体
+     * @return 图片领域模型
+     */
     private Image toDomain(ImageJpaEntity entity) {
         Image image = new Image();
         image.setImageId(entity.getImageId());
@@ -49,6 +55,12 @@ public class MysqlImageRepository implements ImageRepository {
         return image;
     }
 
+    /**
+     * 将图片领域模型转换为 JPA 实体。
+     *
+     * @param image 图片领域模型
+     * @return 图片 JPA 实体
+     */
     private ImageJpaEntity toEntity(Image image) {
         ImageJpaEntity entity = new ImageJpaEntity();
         entity.setImageId(image.getImageId());

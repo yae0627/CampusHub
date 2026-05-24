@@ -20,6 +20,9 @@ public class Comment {
     private LocalDateTime createdDate;
     private LocalDateTime updatedDate;
 
+    /**
+     * 创建评论实例，默认为正常状态。
+     */
     public Comment() {
         this.likeCount = 0L;
         this.status = CommentStatus.ACTIVE;
@@ -27,6 +30,16 @@ public class Comment {
         this.updatedDate = LocalDateTime.now();
     }
 
+    /**
+     * 静态工厂方法，创建指定参数的评论。
+     *
+     * @param targetType 评论目标类型
+     * @param targetId 评论目标ID
+     * @param authorId 评论作者ID
+     * @param parentCommentId 父评论ID，可为空表示顶级评论
+     * @param text 评论内容
+     * @return 新创建的评论实例
+     */
     public static Comment create(CommentTargetType targetType, Long targetId, Long authorId, Long parentCommentId, String text) {
         Comment comment = new Comment();
         comment.setTargetType(targetType);
@@ -37,11 +50,17 @@ public class Comment {
         return comment;
     }
 
+    /**
+     * 点赞数加一。
+     */
     public void like() {
         this.likeCount = (likeCount == null ? 0L : likeCount) + 1;
         touchUpdatedDate();
     }
 
+    /**
+     * 标记为已删除，同时更新修改时间。
+     */
     public void markDeleted() {
         this.status = CommentStatus.DELETED;
         touchUpdatedDate();

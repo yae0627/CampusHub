@@ -67,6 +67,14 @@ public class MysqlUserRepository implements UserRepository {
         return jpaRepository.count(spec);
     }
 
+    /**
+     * 构建用户列表查询的 JPA 动态条件规格。
+     * 支持按学号、昵称、邮箱模糊搜索，以及按用户状态精确过滤。
+     *
+     * @param keyword 搜索关键词
+     * @param status  用户状态过滤
+     * @return JPA 规格对象
+     */
     private Specification<UserJpaEntity> buildUserSpecification(String keyword, UserStatus status) {
         return (root, query, cb) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new java.util.ArrayList<>();
@@ -87,6 +95,12 @@ public class MysqlUserRepository implements UserRepository {
         };
     }
 
+    /**
+     * 将 JPA 实体转换为用户领域模型。
+     *
+     * @param entity 用户 JPA 实体
+     * @return 用户领域模型
+     */
     private User toDomain(UserJpaEntity entity) {
         User user = new User();
         user.setUserId(entity.getUserId());
@@ -104,6 +118,12 @@ public class MysqlUserRepository implements UserRepository {
         return user;
     }
 
+    /**
+     * 将用户领域模型转换为 JPA 实体。
+     *
+     * @param user 用户领域模型
+     * @return 用户 JPA 实体
+     */
     private UserJpaEntity toEntity(User user) {
         UserJpaEntity entity = new UserJpaEntity();
         entity.setUserId(user.getUserId());

@@ -13,6 +13,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class AuthBeanConfig {
 
+    /**
+     * 创建认证领域服务 Bean。
+     *
+     * @param userRepository 用户仓储
+     * @param passwordService 密码服务
+     * @param tokenService 令牌服务
+     * @return 认证领域服务实例
+     */
     @Bean
     public AuthService authService(
         UserRepository userRepository,

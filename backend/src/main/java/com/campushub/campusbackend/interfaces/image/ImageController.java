@@ -1,6 +1,5 @@
 package com.campushub.campusbackend.interfaces.image;
 
-import com.campushub.campusbackend.application.common.AuthContext;
 import com.campushub.campusbackend.application.common.AuthContextService;
 import com.campushub.campusbackend.application.image.dto.request.UploadImageRequest;
 import com.campushub.campusbackend.application.image.dto.response.ImageItemResponse;

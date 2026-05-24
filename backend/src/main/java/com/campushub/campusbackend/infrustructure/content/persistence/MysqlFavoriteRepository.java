@@ -69,6 +69,12 @@ public class MysqlFavoriteRepository implements FavoriteRepository {
         return favoriteJpaRepository.existsByUserIdAndContentId(userId, contentId);
     }
 
+    /**
+     * 将 JPA 实体转换为收藏领域模型。
+     *
+     * @param entity 收藏 JPA 实体
+     * @return 收藏领域模型
+     */
     private Favorite toDomain(FavoriteJpaEntity entity) {
         Favorite favorite = new Favorite();
         favorite.setFavoriteId(entity.getFavoriteId());
@@ -79,6 +85,12 @@ public class MysqlFavoriteRepository implements FavoriteRepository {
         return favorite;
     }
 
+    /**
+     * 将收藏领域模型转换为 JPA 实体。
+     *
+     * @param favorite 收藏领域模型
+     * @return 收藏 JPA 实体
+     */
     private FavoriteJpaEntity toEntity(Favorite favorite) {
         FavoriteJpaEntity entity = new FavoriteJpaEntity();
         entity.setFavoriteId(favorite.getFavoriteId());
@@ -89,6 +101,12 @@ public class MysqlFavoriteRepository implements FavoriteRepository {
         return entity;
     }
 
+    /**
+     * 构建收藏列表的分页请求对象，支持自定义排序字段。
+     *
+     * @param query 收藏列表查询参数
+     * @return 分页请求对象
+     */
     private Pageable buildPageable(FavoriteListQuery query) {
         int page = query == null || query.getPage() <= 0 ? 0 : query.getPage() - 1;
         int pageSize = query == null || query.getPageSize() <= 0 ? 10 : query.getPageSize();

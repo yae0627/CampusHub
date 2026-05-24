@@ -10,6 +10,13 @@ public class AuthContext {
     private final String studentId;
     private final Identity identity;
 
+    /**
+     * 创建认证上下文。
+     *
+     * @param userId 用户ID
+     * @param studentId 学号
+     * @param identity 用户身份
+     */
     public AuthContext(Long userId, String studentId, Identity identity) {
         this.userId = userId;
         this.studentId = studentId;

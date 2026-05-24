@@ -10,8 +10,22 @@ import com.campushub.campusbackend.application.user.dto.response.UpdateUserStatu
  */
 public interface UserAdminApplicationService {
 
+    /**
+     * 分页查询用户列表（管理员视角）。
+     *
+     * @param query 查询条件
+     * @param adminId 管理员ID
+     * @return 用户分页数据
+     */
     AdminUserPageResponse listUsers(AdminUserListQuery query, Long adminId);
 
+    /**
+     * 修改用户状态。
+     *
+     * @param userId 目标用户ID
+     * @param request 状态修改请求
+     * @param adminId 操作管理员ID
+     * @return 状态修改结果
+     */
     UpdateUserStatusResponse updateUserStatus(Long userId, UpdateUserStatusRequest request, Long adminId);
 }
-

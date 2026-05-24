@@ -4,7 +4,6 @@ import com.campushub.campusbackend.application.content.dto.request.DemandListQue
 import com.campushub.campusbackend.application.content.dto.request.InformationListQuery;
 import com.campushub.campusbackend.domain.content.enums.ContentStatus;
 import com.campushub.campusbackend.domain.content.enums.ContentType;
-import com.campushub.campusbackend.domain.content.enums.DemandStatus;
 import com.campushub.campusbackend.domain.content.model.DemandContent;
 import com.campushub.campusbackend.domain.content.model.InformationContent;
 import com.campushub.campusbackend.domain.content.repository.ContentRepository;
@@ -18,7 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -112,6 +110,12 @@ public class MysqlContentRepository implements ContentRepository {
         return contentJpaRepository.existsById(contentId);
     }
 
+    /**
+     * 将内容 JPA 实体转换为需求领域模型。
+     *
+     * @param entity 内容 JPA 实体
+     * @return 需求领域模型
+     */
     private DemandContent toDemand(ContentJpaEntity entity) {
         DemandContent demand = new DemandContent();
         demand.setContentId(entity.getContentId());
@@ -138,6 +142,12 @@ public class MysqlContentRepository implements ContentRepository {
         return demand;
     }
 
+    /**
+     * 将内容 JPA 实体转换为资讯领域模型。
+     *
+     * @param entity 内容 JPA 实体
+     * @return 资讯领域模型
+     */
     private InformationContent toInformation(ContentJpaEntity entity) {
         InformationContent information = new InformationContent();
         information.setContentId(entity.getContentId());
@@ -156,6 +166,12 @@ public class MysqlContentRepository implements ContentRepository {
         return information;
     }
 
+    /**
+     * 将需求领域模型转换为 JPA 实体。
+     *
+     * @param demand 需求领域模型
+     * @return 内容 JPA 实体
+     */
     private ContentJpaEntity toEntity(DemandContent demand) {
         ContentJpaEntity entity = new ContentJpaEntity();
         entity.setContentId(demand.getContentId());
@@ -180,6 +196,12 @@ public class MysqlContentRepository implements ContentRepository {
         return entity;
     }
 
+    /**
+     * 将资讯领域模型转换为 JPA 实体。
+     *
+     * @param information 资讯领域模型
+     * @return 内容 JPA 实体
+     */
     private ContentJpaEntity toEntity(InformationContent information) {
         ContentJpaEntity entity = new ContentJpaEntity();
         entity.setContentId(information.getContentId());
@@ -204,6 +226,12 @@ public class MysqlContentRepository implements ContentRepository {
         return entity;
     }
 
+    /**
+     * 根据内容 ID 加载关联的图片 ID 列表，按显示顺序排序。
+     *
+     * @param contentId 内容 ID
+     * @return 图片 ID 列表
+     */
     private List<Long> loadImageIds(Long contentId) {
         if (contentId == null) {
             return List.of();
@@ -213,6 +241,12 @@ public class MysqlContentRepository implements ContentRepository {
             .toList();
     }
 
+    /**
+     * 保存内容与图片的关联关系，先删除旧关联再批量写入新关联。
+     *
+     * @param contentId 内容 ID
+     * @param imageIds  图片 ID 列表
+     */
     private void saveImages(Long contentId, List<Long> imageIds) {
         if (contentId == null) {
             return;
@@ -237,6 +271,13 @@ public class MysqlContentRepository implements ContentRepository {
         contentImageRepository.saveAll(entities);
     }
 
+    /**
+     * 构建需求内容列表查询的 JPA 动态条件规格。
+     * 按内容类型过滤为需求，排除已删除状态，并支持按校区和标签筛选。
+     *
+     * @param query 需求列表查询参数
+     * @return JPA 规格对象
+     */
     private Specification<ContentJpaEntity> buildDemandSpecification(DemandListQuery query) {
         return (root, criteriaQuery, builder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
@@ -254,6 +295,13 @@ public class MysqlContentRepository implements ContentRepository {
         };
     }
 
+    /**
+     * 构建资讯内容列表查询的 JPA 动态条件规格。
+     * 按内容类型过滤为资讯，排除已删除状态，并支持按标签筛选。
+     *
+     * @param query 资讯列表查询参数
+     * @return JPA 规格对象
+     */
     private Specification<ContentJpaEntity> buildInformationSpecification(InformationListQuery query) {
         return (root, criteriaQuery, builder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
@@ -267,6 +315,12 @@ public class MysqlContentRepository implements ContentRepository {
         };
     }
 
+    /**
+     * 构建需求内容的分页请求对象。
+     *
+     * @param query 需求列表查询参数
+     * @return 分页请求对象
+     */
     private Pageable buildDemandPageable(DemandListQuery query) {
         int page = query == null || query.getPage() <= 0 ? 0 : query.getPage() - 1;
         int pageSize = query == null || query.getPageSize() <= 0 ? 10 : query.getPageSize();
@@ -274,6 +328,12 @@ public class MysqlContentRepository implements ContentRepository {
         return PageRequest.of(page, pageSize, sort);
     }
 
+    /**
+     * 构建资讯内容的分页请求对象。
+     *
+     * @param query 资讯列表查询参数
+     * @return 分页请求对象
+     */
     private Pageable buildInformationPageable(InformationListQuery query) {
         int page = query == null || query.getPage() <= 0 ? 0 : query.getPage() - 1;
         int pageSize = query == null || query.getPageSize() <= 0 ? 10 : query.getPageSize();
@@ -281,6 +341,12 @@ public class MysqlContentRepository implements ContentRepository {
         return PageRequest.of(page, pageSize, sort);
     }
 
+    /**
+     * 构建需求内容的排序规则，支持按报酬降序、截止时间升序或默认按创建时间降序。
+     *
+     * @param sortBy 排序字段
+     * @return Spring Data Sort 对象
+     */
     private Sort buildDemandSort(String sortBy) {
         if (sortBy == null || sortBy.isBlank()) {
             return Sort.by(Sort.Direction.DESC, "createdDate");
@@ -293,6 +359,12 @@ public class MysqlContentRepository implements ContentRepository {
         };
     }
 
+    /**
+     * 构建资讯内容的排序规则，支持按浏览量、点赞数降序或默认按创建时间降序。
+     *
+     * @param sortBy 排序字段
+     * @return Spring Data Sort 对象
+     */
     private Sort buildInformationSort(String sortBy) {
         if (sortBy == null || sortBy.isBlank()) {
             return Sort.by(Sort.Direction.DESC, "createdDate");

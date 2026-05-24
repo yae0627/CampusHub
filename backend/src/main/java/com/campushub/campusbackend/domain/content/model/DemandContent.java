@@ -18,6 +18,9 @@ public class DemandContent extends Content {
     private Boolean isNeedAgree;
     private DemandStatus demandStatus;
 
+    /**
+     * 创建需求内容实例，初始为开放状态，默认需要同意。
+     */
     public DemandContent() {
         super(ContentType.DEMAND);
         this.demandStatus = DemandStatus.OPEN;

@@ -14,10 +14,21 @@ public class Favorite {
     private ContentType contentType;
     private LocalDateTime createdDate;
 
+    /**
+     * 创建收藏实例，记录当前时间为创建时间。
+     */
     public Favorite() {
         this.createdDate = LocalDateTime.now();
     }
 
+    /**
+     * 静态工厂方法，创建指定用户对内容的收藏。
+     *
+     * @param userId 用户ID
+     * @param contentId 内容ID
+     * @param contentType 内容类型
+     * @return 新创建的收藏实例
+     */
     public static Favorite create(Long userId, Long contentId, ContentType contentType) {
         Favorite favorite = new Favorite();
         favorite.setUserId(userId);
