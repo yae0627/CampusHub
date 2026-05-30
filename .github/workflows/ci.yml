@@ -13,7 +13,7 @@ on:
 
 jobs:
   backend:
-    name: Backend Build and Style
+    name: Backend Build, Test and Style
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -34,6 +34,23 @@ jobs:
 
       - name: Compile
         run: ./mvnw -B -ntp -DskipTests compile
+
+      - name: Run Unit Tests
+        run: ./mvnw -B -ntp test
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: backend/target/surefire-reports/
+
+      - name: Upload Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: backend/target/site/jacoco/
 
       - name: Style Check (Checkstyle)
         run: ./mvnw -B -ntp -DskipTests checkstyle:check

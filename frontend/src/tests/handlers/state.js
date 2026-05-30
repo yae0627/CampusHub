@@ -68,7 +68,7 @@ const store = {
         { url: "https://picsum.photos/450/450?random=1" },
         { url: "https://picsum.photos/450/450?random=2" },
       ],
-    }
+    },
   ],
 
   informations: [
@@ -154,7 +154,7 @@ const store = {
       completedDate: null,
       takerComplete: true, // 接单方已确认完成
       publisherComplete: false,
-    }
+    },
   ],
   orderIdCounter: 3,
 
@@ -171,9 +171,7 @@ const store = {
   requestIdCounter: 3,
 
   // 评价数据
-  reviews: [
-    
-  ],
+  reviews: [],
 
   // 收藏映射数据 (userId -> Set of contentIds)
   favorites: {
@@ -181,14 +179,10 @@ const store = {
   },
 
   // 纠纷数据
-  disputes: [
-    
-  ],
+  disputes: [],
 
   // 纠纷投票数据 (disputeId -> [votes])
-  disputeVotes: [
-    
-  ],
+  disputeVotes: [],
 
   // 评论数据（统一结构：根据 targetId 和 targetType 关联不同内容）
   comments: [
@@ -317,9 +311,7 @@ const store = {
   ],
 
   // 系统通知数据
-  notifications: [
-    
-  ],
+  notifications: [],
 };
 
 function getUserFromToken(authHeader) {

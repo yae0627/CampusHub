@@ -58,7 +58,11 @@ class AuthServiceTest {
     void register_success_shouldSaveUser() {
         when(userRepository.existsByStudentId("123456789")).thenReturn(false);
         when(passwordService.encode("Password1!")).thenReturn("hashed");
-        doNothing().when(userRepository).save(any(User.class));
+        doAnswer(invocation -> {
+            User user = invocation.getArgument(0);
+            user.setUserId(1L);
+            return user;
+        }).when(userRepository).save(any(User.class));
 
         User result = authService.register("123456789", "Password1!", "TestUser", Campus.XIANLIN);
 

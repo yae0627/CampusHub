@@ -26,7 +26,8 @@ export function useContentMapper() {
         item.images && item.images.length > 0
           ? item.images[0].url || item.images[0]
           : "",
-      favorite: item.favorited !== undefined ? item.favorited : favoriteIds.has(rawId),
+      favorite:
+        item.favorited !== undefined ? item.favorited : favoriteIds.has(rawId),
     };
   };
 
@@ -52,7 +53,8 @@ export function useContentMapper() {
       likes: item.likeCount || 0,
       comments: item.commentCount || 0,
       liked: item.liked || false,
-      favorite: item.favorited !== undefined ? item.favorited : favoriteIds.has(rawId),
+      favorite:
+        item.favorited !== undefined ? item.favorited : favoriteIds.has(rawId),
     };
   };
 

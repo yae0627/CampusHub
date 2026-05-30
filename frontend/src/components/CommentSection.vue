@@ -92,7 +92,9 @@ async function addComment() {
     return;
   }
   try {
-    const parentCommentId = replyingTo.value ? replyingTo.value.commentId : null;
+    const parentCommentId = replyingTo.value
+      ? replyingTo.value.commentId
+      : null;
 
     const response = await createComment({
       targetId: props.targetId,

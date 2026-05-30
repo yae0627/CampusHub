@@ -248,7 +248,11 @@ onMounted(() => {
     <!-- 已登录内容 -->
     <template v-else>
       <section class="profile-header card-shell">
-        <div class="avatar-container" @click="showAvatarSelector = true" style="cursor: pointer;">
+        <div
+          class="avatar-container"
+          @click="showAvatarSelector = true"
+          style="cursor: pointer"
+        >
           <img
             v-if="user.avatarUrl"
             :src="user.avatarUrl"
@@ -256,7 +260,9 @@ onMounted(() => {
             class="avatar"
             title="点击更换头像"
           />
-          <div v-else class="avatar avatar--fallback" title="点击更换头像">{{ avatarLetter }}</div>
+          <div v-else class="avatar avatar--fallback" title="点击更换头像">
+            {{ avatarLetter }}
+          </div>
 
           <div class="user-info">
             <h2>{{ user.nickname }}</h2>
@@ -469,8 +475,6 @@ onMounted(() => {
         >
           <section class="modal">
             <h3>编辑个人资料</h3>
-
-
 
             <label class="field-row">
               <span class="field-label">昵称</span>
@@ -1056,8 +1060,6 @@ hr {
 .profile-edit-btn {
   margin-top: 4px;
 }
-
-
 
 @media (max-width: 680px) {
   .profile-header {

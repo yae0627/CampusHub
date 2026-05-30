@@ -27,7 +27,7 @@ const feedback = ref({ type: "", message: "" });
 
 // 计算首字母用于默认头像
 const avatarLetter = computed(() =>
-  (props.nickname?.trim()?.slice(0, 1) || "U").toUpperCase()
+  (props.nickname?.trim()?.slice(0, 1) || "U").toUpperCase(),
 );
 
 function showFeedback(type, message) {
@@ -77,7 +77,7 @@ async function handleAvatarInput(event) {
       file.name,
       file.type,
       file.size,
-      base64Content
+      base64Content,
     );
 
     const imageId = uploadResult?.data?.imageId;
@@ -108,9 +108,7 @@ function readFileAsBase64(file) {
     reader.onload = () => {
       // 移除 "data:image/...;base64," 前缀，只保留 base64 内容
       const base64 =
-        typeof reader.result === "string"
-          ? reader.result.split(",")[1]
-          : "";
+        typeof reader.result === "string" ? reader.result.split(",")[1] : "";
       resolve(base64);
     };
     reader.onerror = () => reject(reader.error);

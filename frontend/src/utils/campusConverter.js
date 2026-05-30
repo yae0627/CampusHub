@@ -5,10 +5,10 @@
 
 // 中文校区名到英文枚举值的映射
 const CAMPUS_MAP = {
-  "鼓楼校区": "GULOU",
-  "浦口校区": "PUKOU",
-  "仙林校区": "XIANLIN",
-  "苏州校区": "SUZHOU",
+  鼓楼校区: "GULOU",
+  浦口校区: "PUKOU",
+  仙林校区: "XIANLIN",
+  苏州校区: "SUZHOU",
 };
 
 // 英文枚举值到中文校区名的反向映射
@@ -17,7 +17,7 @@ const CAMPUS_REVERSE_MAP = Object.entries(CAMPUS_MAP).reduce(
     acc[english] = chinese;
     return acc;
   },
-  {}
+  {},
 );
 
 /**

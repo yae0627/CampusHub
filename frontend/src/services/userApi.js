@@ -14,7 +14,11 @@ import { toChineseIdentity } from "../utils/identityConverter";
  */
 
 function resolveCurrentUserId(fallbackUserId) {
-  if (fallbackUserId && fallbackUserId !== "current" && fallbackUserId !== "self") {
+  if (
+    fallbackUserId &&
+    fallbackUserId !== "current" &&
+    fallbackUserId !== "self"
+  ) {
     return fallbackUserId;
   }
 

@@ -173,9 +173,7 @@ function submitReport() {
             type="button"
             @click="handleToggleLike(informationDetail)"
           >
-            <span>{{
-              informationDetail.liked ? "👍 已点赞" : "👍 点赞"
-            }}</span>
+            <span>{{ informationDetail.liked ? "👍 已点赞" : "👍 点赞" }}</span>
             <span class="count-badge">{{ informationDetail.likes }}</span>
           </button>
           <button

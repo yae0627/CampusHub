@@ -237,7 +237,7 @@ watch(userId, () => {
               <h1 class="design-title">{{ profile.nickname }}</h1>
               <p class="design-desc">
                 {{ profile.identity }} · 信用分： {{ profile.credit }} ·
-                {{ profile.email || '暂未提供邮箱' }} · {{ profile.campus }}
+                {{ profile.email || "暂未提供邮箱" }} · {{ profile.campus }}
               </p>
             </div>
             <button
