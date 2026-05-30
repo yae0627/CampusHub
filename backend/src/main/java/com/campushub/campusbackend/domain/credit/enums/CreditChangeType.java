@@ -1,0 +1,28 @@
+package com.campushub.campusbackend.domain.credit.enums;
+
+/**
+ * 信用分变动原因枚举。
+ */
+public enum CreditChangeType {
+
+    // ==================== 评价相关（Review Domain） ====================
+
+	/** 评价评分 */
+	REVIEW_RATING,
+
+    // ==================== 纠纷相关（Dispute Domain） ====================
+
+    /** 纠纷裁定被执行 */
+    DISPUTE_ADJUDICATE_EXECUTED,
+
+    // ==================== 举报相关（Report Domain） ====================
+
+    /** 举报成立 */
+    REPORT_ADJUDICATE_EXECUTED,
+
+    /** 举报驳回 */
+    REPORT_ADJUDICATE_REJECTED,
+
+
+    // ==================== 系统行为相关（System Behavior） ====================
+}

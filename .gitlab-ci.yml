@@ -6,6 +6,7 @@ workflow:
 
 stages:
   - build
+  - test
   - style
 
 .backend_template:
@@ -37,6 +38,19 @@ backend_compile:
   extends: .backend_template
   script:
     - ./mvnw -B -ntp -DskipTests compile
+
+backend_test:
+  stage: test
+  extends: .backend_template
+  script:
+    - ./mvnw -B -ntp test
+  artifacts:
+    when: always
+    paths:
+      - backend/target/surefire-reports/
+      - backend/target/site/jacoco/
+    reports:
+      junit: backend/target/surefire-reports/TEST-*.xml
 
 backend_style_check:
   stage: style
