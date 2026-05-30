@@ -44,4 +44,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(ApiResponse.fail(ErrorCode.INTERNAL_ERROR.getCode(), ErrorCode.INTERNAL_ERROR.getMessage()));
     }
+
+    /**
+     * 处理乐观锁异常（版本号冲突）。
+     * 当并发更新导致版本号不匹配时抛出此异常。
+     */
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleOptimisticLockException(
+            org.springframework.orm.ObjectOptimisticLockingFailureException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiResponse.fail(ErrorCode.OPTIMISTIC_LOCK_CONFLICT.getCode(), 
+                ErrorCode.OPTIMISTIC_LOCK_CONFLICT.getMessage()));
+    }
 }

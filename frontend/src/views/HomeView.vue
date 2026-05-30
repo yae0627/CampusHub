@@ -58,7 +58,7 @@ const navItems = [
 
 // 筛选标签配置
 const informationTags = ["学习资料", "校园资讯", "活动通知"];
-const demandTags = ["跑腿", "失物招领", "二手交易"];
+const demandTags = ["帮忙跑腿", "失物招领", "二手交易"];
 
 // 根据当前 Tab 返回对应的筛选标签
 const filterTags = computed(() =>

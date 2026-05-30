@@ -42,33 +42,57 @@ public interface ContentApplicationService {
      * 获取需求详情。
      *
      * @param contentId 内容ID
+     * @param currentUserId 当前用户ID，可选（用于获取收藏状态）
      * @return 需求详情
      */
-    DemandDetailResponse getDemandDetail(Long contentId);
+    DemandDetailResponse getDemandDetail(Long contentId, Long currentUserId);
 
     /**
      * 获取资讯详情。
      *
      * @param contentId 内容ID
+     * @param currentUserId 当前用户ID，可选（用于获取收藏状态）
      * @return 资讯详情
      */
-    InformationDetailResponse getInformationDetail(Long contentId);
+    InformationDetailResponse getInformationDetail(Long contentId, Long currentUserId);
 
     /**
      * 分页查询需求列表。
      *
      * @param query 查询条件
+     * @param currentUserId 当前用户ID，可选（用于获取收藏状态）
      * @return 需求分页数据
      */
-    DemandPageResponse listDemands(DemandListQuery query);
+    DemandPageResponse listDemands(DemandListQuery query, Long currentUserId);
+
+    /**
+     * 分页查询指定用户发布的需求列表。
+     *
+     * @param userId 用户ID
+     * @param query 查询条件
+     * @param currentUserId 当前用户ID，可选（用于获取收藏状态）
+     * @return 需求分页数据
+     */
+    DemandPageResponse listUserDemands(Long userId, DemandListQuery query, Long currentUserId);
 
     /**
      * 分页查询资讯列表。
      *
      * @param query 查询条件
+     * @param currentUserId 当前用户ID，可选（用于获取点赞/收藏状态）
      * @return 资讯分页数据
      */
-    InformationPageResponse listInformation(InformationListQuery query);
+    InformationPageResponse listInformation(InformationListQuery query, Long currentUserId);
+
+    /**
+     * 分页查询指定用户发布的资讯列表。
+     *
+     * @param userId 用户ID
+     * @param query 查询条件
+     * @param currentUserId 当前用户ID，可选（用于获取点赞/收藏状态）
+     * @return 资讯分页数据
+     */
+    InformationPageResponse listUserInformation(Long userId, InformationListQuery query, Long currentUserId);
 
     /**
      * 添加收藏。
@@ -95,6 +119,15 @@ public interface ContentApplicationService {
      * @return 收藏分页数据
      */
     FavoritePageResponse listFavorites(Long currentUserId, FavoriteListQuery query);
+
+    /**
+     * 分页查询指定用户的收藏列表（供其他用户查看）。
+     *
+     * @param userId 目标用户ID
+     * @param query 查询条件
+     * @return 收藏分页数据
+     */
+    FavoritePageResponse listUserFavorites(Long userId, FavoriteListQuery query);
 
     /**
      * 删除需求。

@@ -28,6 +28,7 @@ export async function login(payload) {
 
   if (token) {
     saveAuthToken(token);
+    // 保存时保留英文校区值（不转换），显示时再转换
     saveCurrentUser({
       userId: data.userId,
       studentId: data.studentId,

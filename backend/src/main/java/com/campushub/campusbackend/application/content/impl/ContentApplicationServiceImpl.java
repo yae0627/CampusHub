@@ -18,12 +18,15 @@ import com.campushub.campusbackend.application.content.dto.response.InformationL
 import com.campushub.campusbackend.application.content.dto.response.InformationPageResponse;
 import com.campushub.campusbackend.application.content.dto.response.LikeResponse;
 import com.campushub.campusbackend.application.content.service.ContentApplicationService;
+import com.campushub.campusbackend.application.content.service.ViewCountService;
 import com.campushub.campusbackend.application.image.dto.response.ImageItemResponse;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.content.enums.ContentStatus;
 import com.campushub.campusbackend.domain.content.enums.ContentType;
 import com.campushub.campusbackend.domain.content.enums.DemandStatus;
+import com.campushub.campusbackend.domain.content.enums.DemandTag;
+import com.campushub.campusbackend.domain.content.enums.InformationTag;
 import com.campushub.campusbackend.domain.content.model.DemandContent;
 import com.campushub.campusbackend.domain.content.model.Favorite;
 import com.campushub.campusbackend.domain.content.model.InformationContent;
@@ -58,19 +61,22 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     private final ImageRepository imageRepository;
     private final UserRepository userRepository;
     private final InformationLikeRepository informationLikeRepository;
+    private final ViewCountService viewCountService;
 
     public ContentApplicationServiceImpl(
         ContentRepository contentRepository,
         FavoriteRepository favoriteRepository,
         ImageRepository imageRepository,
         UserRepository userRepository,
-        InformationLikeRepository informationLikeRepository
+        InformationLikeRepository informationLikeRepository,
+        ViewCountService viewCountService
     ) {
         this.contentRepository = Objects.requireNonNull(contentRepository, "contentRepository cannot be null");
         this.favoriteRepository = Objects.requireNonNull(favoriteRepository, "favoriteRepository cannot be null");
         this.imageRepository = Objects.requireNonNull(imageRepository, "imageRepository cannot be null");
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository cannot be null");
         this.informationLikeRepository = Objects.requireNonNull(informationLikeRepository, "informationLikeRepository cannot be null");
+        this.viewCountService = Objects.requireNonNull(viewCountService, "viewCountService cannot be null");
     }
 
     @Override
@@ -86,7 +92,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         demand.setAuthorId(author.getUserId());
         demand.setTitle(request.getTitle().trim());
         demand.setDescription(request.getDescription().trim());
-        demand.setTags(request.getTags());
+        demand.setDemandTags(convertStringTagsToDemandTags(request.getTags()));
         demand.setLocation(request.getLocation().trim());
         demand.setReward(request.getReward());
         demand.setDeadline(request.getDeadline());
@@ -118,7 +124,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         information.setAuthorId(author.getUserId());
         information.setTitle(request.getTitle().trim());
         information.setDescription(request.getDescription().trim());
-        information.setTags(request.getTags());
+        information.setInformationTags(convertStringTagsToInformationTags(request.getTags()));
         information.setStatus(ContentStatus.PUBLISHED);
         information.setImageIds(validateImageIds(request.getImageIds()));
 
@@ -135,12 +141,11 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     }
 
     @Override
-    public DemandDetailResponse getDemandDetail(Long contentId) {
+    public DemandDetailResponse getDemandDetail(Long contentId, Long currentUserId) {
         DemandContent demand = contentRepository.findDemandById(contentId)
             .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
         ensureContentVisible(demand.getStatus());
-        demand.incrementViewCount();
-        contentRepository.saveDemand(demand);
+        viewCountService.increment(demand.getContentId());
         Optional<User> author = userRepository.findById(demand.getAuthorId());
 
         DemandDetailResponse response = new DemandDetailResponse();
@@ -150,28 +155,30 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setAuthorId(demand.getAuthorId());
         response.setAuthorName(author.map(User::getNickname).orElse(null));
         response.setAuthorCampus(author.map(user -> user.getCampus().name()).orElse(null));
-        response.setTags(demand.getTags());
+        response.setTags(convertDemandTagsToStrings(demand.getDemandTags()));
         response.setLocation(demand.getLocation());
         response.setReward(demand.getReward());
         response.setDeadline(demand.getDeadline());
         response.setCampus(demand.getCampus() == null ? null : demand.getCampus().name());
         response.setViewCount(demand.getViewCount());
         response.setFavoriteCount(demand.getFavoriteCount());
+        response.setCommentCount(demand.getCommentCount());
         response.setImages(toImageResponses(demand.getImageIds()));
         response.setDemandStatus(demand.getDemandStatus().name());
         response.setContentStatus(demand.getStatus().name());
         response.setCreatedDate(demand.getCreatedDate());
         response.setUpdatedDate(demand.getUpdatedDate());
+        // 设置收藏状态：如果currentUserId为null，则默认为false
+        response.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
         return response;
     }
 
     @Override
-    public InformationDetailResponse getInformationDetail(Long contentId) {
+    public InformationDetailResponse getInformationDetail(Long contentId, Long currentUserId) {
         InformationContent information = contentRepository.findInformationById(contentId)
             .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
         ensureContentVisible(information.getStatus());
-        information.incrementViewCount();
-        contentRepository.saveInformation(information);
+        viewCountService.increment(information.getContentId());
         Optional<User> author = userRepository.findById(information.getAuthorId());
 
         InformationDetailResponse response = new InformationDetailResponse();
@@ -180,7 +187,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setDescription(information.getDescription());
         response.setAuthorId(information.getAuthorId());
         response.setAuthorName(author.map(User::getNickname).orElse(null));
-        response.setTags(information.getTags());
+        response.setTags(convertInformationTagsToStrings(information.getInformationTags()));
         response.setViewCount(information.getViewCount());
         response.setFavoriteCount(information.getFavoriteCount());
         response.setLikeCount(information.getLikeCount());
@@ -189,11 +196,14 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setStatus(information.getStatus().name());
         response.setCreatedDate(information.getCreatedDate());
         response.setUpdatedDate(information.getUpdatedDate());
+        // 设置点赞和收藏状态：如果currentUserId为null，则默认为false
+        response.setLiked(currentUserId != null && informationLikeRepository.existsByUserIdAndContentId(currentUserId, contentId));
+        response.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
         return response;
     }
 
     @Override
-    public DemandPageResponse listDemands(DemandListQuery query) {
+    public DemandPageResponse listDemands(DemandListQuery query, Long currentUserId) {
         DemandListQuery safeQuery = query == null ? new DemandListQuery() : query;
         validateDemandQuery(safeQuery);
         List<DemandContent> demands = contentRepository.findDemands(safeQuery);
@@ -204,18 +214,21 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             if (!isVisibleStatus(demand.getStatus())) {
                 continue;
             }
+            Long contentId = demand.getContentId();
             DemandListItemResponse item = new DemandListItemResponse();
-            item.setContentId(demand.getContentId());
+            item.setContentId(contentId);
             item.setTitle(demand.getTitle());
             item.setDescription(demand.getDescription());
             item.setAuthorId(demand.getAuthorId());
-            item.setTags(demand.getTags());
+            item.setAuthorName(resolveAuthorName(demand.getAuthorId()));
+            item.setTags(convertDemandTagsToStrings(demand.getDemandTags()));
             item.setLocation(demand.getLocation());
             item.setReward(demand.getReward());
             item.setDeadline(demand.getDeadline());
             item.setCampus(demand.getCampus() == null ? null : demand.getCampus().name());
             item.setViewCount(demand.getViewCount());
             item.setFavoriteCount(demand.getFavoriteCount());
+            item.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
             item.setImages(toImageResponses(demand.getImageIds()));
             item.setDemandStatus(demand.getDemandStatus().name());
             item.setContentStatus(demand.getStatus().name());
@@ -232,7 +245,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     }
 
     @Override
-    public InformationPageResponse listInformation(InformationListQuery query) {
+    public InformationPageResponse listInformation(InformationListQuery query, Long currentUserId) {
         InformationListQuery safeQuery = query == null ? new InformationListQuery() : query;
         List<InformationContent> informationList = contentRepository.findInformation(safeQuery);
         long total = contentRepository.countInformation(safeQuery);
@@ -242,16 +255,100 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             if (!isVisibleStatus(information.getStatus())) {
                 continue;
             }
+            Long contentId = information.getContentId();
             InformationListItemResponse item = new InformationListItemResponse();
-            item.setContentId(information.getContentId());
+            item.setContentId(contentId);
             item.setTitle(information.getTitle());
             item.setDescription(information.getDescription());
             item.setAuthorId(information.getAuthorId());
-            item.setTags(information.getTags());
+            item.setAuthorName(resolveAuthorName(information.getAuthorId()));
+            item.setTags(convertInformationTagsToStrings(information.getInformationTags()));
             item.setViewCount(information.getViewCount());
             item.setFavoriteCount(information.getFavoriteCount());
             item.setLikeCount(information.getLikeCount());
             item.setCommentCount(information.getCommentCount());
+            item.setLiked(currentUserId != null && informationLikeRepository.existsByUserIdAndContentId(currentUserId, contentId));
+            item.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
+            item.setImages(toImageResponses(information.getImageIds()));
+            item.setStatus(information.getStatus().name());
+            item.setCreatedDate(information.getCreatedDate());
+            items.add(item);
+        }
+
+        InformationPageResponse response = new InformationPageResponse();
+        response.setItems(items);
+        response.setTotal(total);
+        response.setPage(safeQuery.getPage());
+        response.setPageSize(safeQuery.getPageSize());
+        return response;
+    }
+
+    @Override
+    public DemandPageResponse listUserDemands(Long userId, DemandListQuery query, Long currentUserId) {
+        DemandListQuery safeQuery = query == null ? new DemandListQuery() : query;
+        List<DemandContent> demands = contentRepository.findDemandsByUserId(userId, safeQuery);
+        long total = contentRepository.countDemandsByUserId(userId, safeQuery);
+
+        List<DemandListItemResponse> items = new ArrayList<>();
+        for (DemandContent demand : demands) {
+            if (!isVisibleStatus(demand.getStatus())) {
+                continue;
+            }
+            Long contentId = demand.getContentId();
+            DemandListItemResponse item = new DemandListItemResponse();
+            item.setContentId(contentId);
+            item.setTitle(demand.getTitle());
+            item.setDescription(demand.getDescription());
+            item.setAuthorId(demand.getAuthorId());
+            item.setAuthorName(resolveAuthorName(demand.getAuthorId()));
+            item.setTags(convertDemandTagsToStrings(demand.getDemandTags()));
+            item.setLocation(demand.getLocation());
+            item.setReward(demand.getReward());
+            item.setDeadline(demand.getDeadline());
+            item.setCampus(demand.getCampus() == null ? null : demand.getCampus().name());
+            item.setViewCount(demand.getViewCount());
+            item.setFavoriteCount(demand.getFavoriteCount());
+            item.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
+            item.setImages(toImageResponses(demand.getImageIds()));
+            item.setDemandStatus(demand.getDemandStatus().name());
+            item.setContentStatus(demand.getStatus().name());
+            item.setCreatedDate(demand.getCreatedDate());
+            items.add(item);
+        }
+
+        DemandPageResponse response = new DemandPageResponse();
+        response.setItems(items);
+        response.setTotal(total);
+        response.setPage(safeQuery.getPage());
+        response.setPageSize(safeQuery.getPageSize());
+        return response;
+    }
+
+    @Override
+    public InformationPageResponse listUserInformation(Long userId, InformationListQuery query, Long currentUserId) {
+        InformationListQuery safeQuery = query == null ? new InformationListQuery() : query;
+        List<InformationContent> informationList = contentRepository.findInformationByUserId(userId, safeQuery);
+        long total = contentRepository.countInformationByUserId(userId, safeQuery);
+
+        List<InformationListItemResponse> items = new ArrayList<>();
+        for (InformationContent information : informationList) {
+            if (!isVisibleStatus(information.getStatus())) {
+                continue;
+            }
+            Long contentId = information.getContentId();
+            InformationListItemResponse item = new InformationListItemResponse();
+            item.setContentId(contentId);
+            item.setTitle(information.getTitle());
+            item.setDescription(information.getDescription());
+            item.setAuthorId(information.getAuthorId());
+            item.setAuthorName(resolveAuthorName(information.getAuthorId()));
+            item.setTags(convertInformationTagsToStrings(information.getInformationTags()));
+            item.setViewCount(information.getViewCount());
+            item.setFavoriteCount(information.getFavoriteCount());
+            item.setLikeCount(information.getLikeCount());
+            item.setCommentCount(information.getCommentCount());
+            item.setLiked(currentUserId != null && informationLikeRepository.existsByUserIdAndContentId(currentUserId, contentId));
+            item.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
             item.setImages(toImageResponses(information.getImageIds()));
             item.setStatus(information.getStatus().name());
             item.setCreatedDate(information.getCreatedDate());
@@ -278,7 +375,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
 
         Favorite favorite = Favorite.create(user.getUserId(), contentId, type);
         favoriteRepository.save(favorite);
-        updateFavoriteCount(contentId, type, true);
+        contentRepository.incrementFavoriteCount(contentId);
         return toFavoriteResponse(favorite);
     }
 
@@ -290,7 +387,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             return;
         }
         favoriteRepository.deleteByUserIdAndContentId(user.getUserId(), contentId);
-        updateFavoriteCount(contentId, existing.get().getContentType(), false);
+        contentRepository.decrementFavoriteCount(contentId);
     }
 
     @Override
@@ -300,6 +397,35 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         validateFavoriteQuery(safeQuery);
         List<Favorite> favorites = favoriteRepository.findByUserId(user.getUserId(), safeQuery);
         long total = favoriteRepository.countByUserId(user.getUserId(), safeQuery.getContentType());
+
+        List<FavoriteListItemResponse> items = new ArrayList<>();
+        for (Favorite favorite : favorites) {
+            ContentType type = favorite.getContentType();
+            if (type == ContentType.DEMAND) {
+                contentRepository.findDemandById(favorite.getContentId())
+                    .ifPresent(demand -> items.add(toFavoriteItem(demand, favorite)));
+            } else if (type == ContentType.INFORMATION) {
+                contentRepository.findInformationById(favorite.getContentId())
+                    .ifPresent(info -> items.add(toFavoriteItem(info, favorite)));
+            }
+        }
+
+        FavoritePageResponse response = new FavoritePageResponse();
+        response.setItems(items);
+        response.setTotal(total);
+        response.setPage(safeQuery.getPage());
+        response.setPageSize(safeQuery.getPageSize());
+        return response;
+    }
+
+    @Override
+    public FavoritePageResponse listUserFavorites(Long userId, FavoriteListQuery query) {
+        // 验证用户是否存在
+        requireUser(userId);
+        FavoriteListQuery safeQuery = query == null ? new FavoriteListQuery() : query;
+        validateFavoriteQuery(safeQuery);
+        List<Favorite> favorites = favoriteRepository.findByUserId(userId, safeQuery);
+        long total = favoriteRepository.countByUserId(userId, safeQuery.getContentType());
 
         List<FavoriteListItemResponse> items = new ArrayList<>();
         for (Favorite favorite : favorites) {
@@ -333,7 +459,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setViewCount(demand.getViewCount());
         response.setFavoriteCount(demand.getFavoriteCount());
         response.setStatus(demand.getStatus().name());
-        response.setTags(demand.getTags());
+        response.setTags(convertDemandTagsToStrings(demand.getDemandTags()));
         response.setReward(demand.getReward());
         response.setDeadline(demand.getDeadline());
         response.setCampus(demand.getCampus() == null ? null : demand.getCampus().name());
@@ -355,7 +481,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setViewCount(information.getViewCount());
         response.setFavoriteCount(information.getFavoriteCount());
         response.setStatus(information.getStatus().name());
-        response.setTags(information.getTags());
+        response.setTags(convertInformationTagsToStrings(information.getInformationTags()));
         response.setLikeCount(information.getLikeCount());
         response.setCommentCount(information.getCommentCount());
         response.setContentCreatedDate(information.getCreatedDate());
@@ -370,28 +496,6 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setContentType(favorite.getContentType().name());
         response.setCreatedDate(favorite.getCreatedDate());
         return response;
-    }
-
-    private void updateFavoriteCount(Long contentId, ContentType type, boolean increase) {
-        if (type == ContentType.DEMAND) {
-            DemandContent demand = contentRepository.findDemandById(contentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
-            if (increase) {
-                demand.increaseFavoriteCount();
-            } else {
-                demand.decreaseFavoriteCount();
-            }
-            contentRepository.saveDemand(demand);
-        } else if (type == ContentType.INFORMATION) {
-            InformationContent information = contentRepository.findInformationById(contentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
-            if (increase) {
-                information.increaseFavoriteCount();
-            } else {
-                information.decreaseFavoriteCount();
-            }
-            contentRepository.saveInformation(information);
-        }
     }
 
     private User requireUser(Long userId) {
@@ -475,13 +579,8 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     }
 
     private ContentType resolveContentType(Long contentId) {
-        if (contentRepository.findDemandById(contentId).isPresent()) {
-            return ContentType.DEMAND;
-        }
-        if (contentRepository.findInformationById(contentId).isPresent()) {
-            return ContentType.INFORMATION;
-        }
-        throw new BusinessException(ErrorCode.CONTENT_NOT_FOUND);
+        return contentRepository.findContentTypeById(contentId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
     }
 
     private void validateFavoriteQuery(FavoriteListQuery query) {
@@ -598,8 +697,8 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
         if (!informationLikeRepository.existsByUserIdAndContentId(user.getUserId(), contentId)) {
             informationLikeRepository.save(user.getUserId(), contentId);
-            information.incrementLikeCount();
-            contentRepository.saveInformation(information);
+            contentRepository.incrementLikeCount(contentId);
+            information.incrementLikeCount(); // 内存同步，仅用于响应体
         }
         return buildLikeResponse(information);
     }
@@ -611,8 +710,8 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             .orElseThrow(() -> new BusinessException(ErrorCode.CONTENT_NOT_FOUND));
         if (informationLikeRepository.existsByUserIdAndContentId(user.getUserId(), contentId)) {
             informationLikeRepository.deleteByUserIdAndContentId(user.getUserId(), contentId);
-            information.decrementLikeCount();
-            contentRepository.saveInformation(information);
+            contentRepository.decrementLikeCount(contentId);
+            information.decrementLikeCount(); // 内存同步，仅用于响应体
         }
         return buildLikeResponse(information);
     }
@@ -622,5 +721,65 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setContentId(information.getContentId());
         response.setLikeCount(information.getLikeCount());
         return response;
+    }
+
+    /**
+     * 将字符串标签列表转换为 DemandTag 枚举列表
+     */
+    private List<DemandTag> convertStringTagsToDemandTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<DemandTag> demandTags = new ArrayList<>();
+        for (String tagName : tags) {
+            try {
+                demandTags.add(DemandTag.valueOf(tagName.trim().toUpperCase(Locale.ENGLISH)));
+            } catch (IllegalArgumentException ignored) {
+                // 忽略无效的标签值
+            }
+        }
+        return demandTags;
+    }
+
+    /**
+     * 将字符串标签列表转换为 InformationTag 枚举列表
+     */
+    private List<InformationTag> convertStringTagsToInformationTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<InformationTag> informationTags = new ArrayList<>();
+        for (String tagName : tags) {
+            try {
+                informationTags.add(InformationTag.valueOf(tagName.trim().toUpperCase(Locale.ENGLISH)));
+            } catch (IllegalArgumentException ignored) {
+                // 忽略无效的标签值
+            }
+        }
+        return informationTags;
+    }
+
+    /**
+     * 将 DemandTag 枚举列表转换为字符串列表
+     */
+    private List<String> convertDemandTagsToStrings(List<DemandTag> demandTags) {
+        if (demandTags == null || demandTags.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return demandTags.stream()
+            .map(DemandTag::getDisplayName)
+            .toList();
+    }
+
+    /**
+     * 将 InformationTag 枚举列表转换为字符串列表
+     */
+    private List<String> convertInformationTagsToStrings(List<InformationTag> informationTags) {
+        if (informationTags == null || informationTags.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return informationTags.stream()
+            .map(InformationTag::getDisplayName)
+            .toList();
     }
 }

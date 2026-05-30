@@ -59,6 +59,14 @@ public class Comment {
     }
 
     /**
+     * 点赞数减一，最低为0。
+     */
+    public void unlike() {
+        this.likeCount = (likeCount == null ? 0L : Math.max(0, likeCount - 1));
+        touchUpdatedDate();
+    }
+
+    /**
      * 标记为已删除，同时更新修改时间。
      */
     public void markDeleted() {

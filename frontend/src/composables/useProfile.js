@@ -5,6 +5,7 @@ import {
   deactivateAccount as deactivateAccountApi,
 } from "../services/userApi";
 import { useAuth } from "./useAuth";
+import { toEnglishCampus } from "../utils/campusConverter";
 
 export function useProfile() {
   const { userProfile, syncUserState } = useAuth();
@@ -24,7 +25,8 @@ export function useProfile() {
   async function updateProfile(data) {
     submitLocked.value = true;
     try {
-      await updateProfileApi(data);
+      const payload = { ...data, campus: toEnglishCampus(data.campus) };
+      await updateProfileApi(payload);
       syncUserState();
       showFeedback("success", "个人资料已保存");
       return true;

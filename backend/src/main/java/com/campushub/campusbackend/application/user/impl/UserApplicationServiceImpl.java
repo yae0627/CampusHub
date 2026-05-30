@@ -10,11 +10,14 @@ import com.campushub.campusbackend.application.user.service.UserApplicationServi
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.user.enums.Campus;
+import com.campushub.campusbackend.domain.credit.model.Credit;
+import com.campushub.campusbackend.domain.credit.repository.CreditRepository;
 import com.campushub.campusbackend.domain.image.model.Image;
 import com.campushub.campusbackend.domain.image.repository.ImageRepository;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
 import com.campushub.campusbackend.domain.user.service.PasswordService;
+import java.math.BigDecimal;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
@@ -26,11 +29,14 @@ public class UserApplicationServiceImpl implements UserApplicationService {
     private final UserRepository userRepository;
     private final ImageRepository imageRepository;
     private final PasswordService passwordService;
+    private final CreditRepository creditRepository;
 
-    public UserApplicationServiceImpl(UserRepository userRepository, ImageRepository imageRepository, PasswordService passwordService) {
+    public UserApplicationServiceImpl(UserRepository userRepository, ImageRepository imageRepository, 
+                                     PasswordService passwordService, CreditRepository creditRepository) {
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository cannot be null");
         this.imageRepository = Objects.requireNonNull(imageRepository, "imageRepository cannot be null");
         this.passwordService = Objects.requireNonNull(passwordService, "passwordService cannot be null");
+        this.creditRepository = Objects.requireNonNull(creditRepository, "creditRepository cannot be null");
     }
 
     @Override
@@ -52,8 +58,8 @@ public class UserApplicationServiceImpl implements UserApplicationService {
         validateRequest(request);
 
         user.updateProfile(trimToNull(request.getNickname()), parseCampusOrNull(request.getCampus()), trimToNull(request.getEmail()));
-        User savedUser = userRepository.save(user);
-        return toUpdateProfileResponse(savedUser);
+        userRepository.save(user);
+        return toUpdateProfileResponse(user);
     }
 
     @Override
@@ -71,8 +77,8 @@ public class UserApplicationServiceImpl implements UserApplicationService {
             .orElseThrow(() -> new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
 
         user.setAvatarUrl(image.getUrl());
-        User savedUser = userRepository.save(user);
-        return toAvatarResponse(savedUser);
+        userRepository.save(user);
+        return toAvatarResponse(user);
     }
 
     @Override
@@ -171,6 +177,16 @@ public class UserApplicationServiceImpl implements UserApplicationService {
         response.setAvatarUrl(user.getAvatarUrl());
         response.setIdentity(user.getIdentity() == null ? null : user.getIdentity().name());
         response.setStatus(user.getStatus() == null ? null : user.getStatus().name());
+        
+        // 关联查询信用信息
+        Credit credit = creditRepository.findByUserId(user.getUserId())
+            .orElse(null);
+        if (credit != null) {
+            response.setCreditScore(BigDecimal.valueOf(credit.getCreditScore()));
+        } else {
+            response.setCreditScore(BigDecimal.ZERO);
+        }
+        
         response.setRegistrationDate(user.getRegistrationDate());
         response.setLastLoginDate(user.getLastLoginDate());
         response.setUpdatedDate(user.getUpdatedDate());

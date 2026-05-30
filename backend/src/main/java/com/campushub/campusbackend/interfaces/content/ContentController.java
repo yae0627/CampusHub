@@ -68,7 +68,8 @@ public class ContentController {
         @RequestParam(name = "tag", required = false) String tag,
         @RequestParam(name = "sortBy", required = false) String sortBy,
         @RequestParam(name = "page", required = false) Integer page,
-        @RequestParam(name = "pageSize", required = false) Integer pageSize
+        @RequestParam(name = "pageSize", required = false) Integer pageSize,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
     ) {
         DemandListQuery query = new DemandListQuery();
         query.setCampus(campus);
@@ -80,7 +81,8 @@ public class ContentController {
         if (pageSize != null) {
             query.setPageSize(Math.min(pageSize, 20));
         }
-        DemandPageResponse response = contentApplicationService.listDemands(query);
+        Long currentUserId = resolveCurrentUserId(authorizationHeader);
+        DemandPageResponse response = contentApplicationService.listDemands(query, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("获取需求列表成功", response));
     }
 
@@ -89,7 +91,8 @@ public class ContentController {
         @RequestParam(name = "tag", required = false) String tag,
         @RequestParam(name = "sortBy", required = false) String sortBy,
         @RequestParam(name = "page", required = false) Integer page,
-        @RequestParam(name = "pageSize", required = false) Integer pageSize
+        @RequestParam(name = "pageSize", required = false) Integer pageSize,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
     ) {
         InformationListQuery query = new InformationListQuery();
         query.setTag(tag);
@@ -100,19 +103,88 @@ public class ContentController {
         if (pageSize != null) {
             query.setPageSize(Math.min(pageSize, 20));
         }
-        InformationPageResponse response = contentApplicationService.listInformation(query);
+        Long currentUserId = resolveCurrentUserId(authorizationHeader);
+        InformationPageResponse response = contentApplicationService.listInformation(query, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("获取信息列表成功", response));
     }
 
+    @GetMapping("/users/{userId}/demands")
+    public ResponseEntity<ApiResponse<DemandPageResponse>> listUserDemands(
+        @PathVariable Long userId,
+        @RequestParam(name = "campus", required = false) String campus,
+        @RequestParam(name = "tag", required = false) String tag,
+        @RequestParam(name = "sortBy", required = false) String sortBy,
+        @RequestParam(name = "page", required = false) Integer page,
+        @RequestParam(name = "pageSize", required = false) Integer pageSize,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        DemandListQuery query = new DemandListQuery();
+        query.setCampus(campus);
+        query.setTag(tag);
+        query.setSortBy(sortBy);
+        if (page != null) {
+            query.setPage(page);
+        }
+        if (pageSize != null) {
+            query.setPageSize(Math.min(pageSize, 20));
+        }
+        Long currentUserId = resolveCurrentUserId(authorizationHeader);
+        DemandPageResponse response = contentApplicationService.listUserDemands(userId, query, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("获取用户需求列表成功", response));
+    }
+
+    @GetMapping("/users/{userId}/information")
+    public ResponseEntity<ApiResponse<InformationPageResponse>> listUserInformation(
+        @PathVariable Long userId,
+        @RequestParam(name = "tag", required = false) String tag,
+        @RequestParam(name = "sortBy", required = false) String sortBy,
+        @RequestParam(name = "page", required = false) Integer page,
+        @RequestParam(name = "pageSize", required = false) Integer pageSize,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        InformationListQuery query = new InformationListQuery();
+        query.setTag(tag);
+        query.setSortBy(sortBy);
+        if (page != null) {
+            query.setPage(page);
+        }
+        if (pageSize != null) {
+            query.setPageSize(Math.min(pageSize, 20));
+        }
+        Long currentUserId = resolveCurrentUserId(authorizationHeader);
+        InformationPageResponse response = contentApplicationService.listUserInformation(userId, query, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("获取用户信息列表成功", response));
+    }
+
     @GetMapping("/contents/demands/{contentId}")
-    public ResponseEntity<ApiResponse<DemandDetailResponse>> getDemandDetail(@PathVariable Long contentId) {
-        DemandDetailResponse response = contentApplicationService.getDemandDetail(contentId);
+    public ResponseEntity<ApiResponse<DemandDetailResponse>> getDemandDetail(
+        @PathVariable Long contentId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        // 尝试提取当前用户ID，如果没有则传null
+        Long currentUserId = null;
+        try {
+            currentUserId = authContextService.resolve(authorizationHeader).getUserId();
+        } catch (Exception e) {
+            // 未登录时忽略异常，currentUserId保持为null
+        }
+        DemandDetailResponse response = contentApplicationService.getDemandDetail(contentId, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("获取需求详情成功", response));
     }
 
     @GetMapping("/contents/information/{contentId}")
-    public ResponseEntity<ApiResponse<InformationDetailResponse>> getInformationDetail(@PathVariable Long contentId) {
-        InformationDetailResponse response = contentApplicationService.getInformationDetail(contentId);
+    public ResponseEntity<ApiResponse<InformationDetailResponse>> getInformationDetail(
+        @PathVariable Long contentId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        // 尝试提取当前用户ID，如果没有则传null
+        Long currentUserId = null;
+        try {
+            currentUserId = authContextService.resolve(authorizationHeader).getUserId();
+        } catch (Exception e) {
+            // 未登录时忽略异常，currentUserId保持为null
+        }
+        InformationDetailResponse response = contentApplicationService.getInformationDetail(contentId, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("获取信息详情成功", response));
     }
 
@@ -198,7 +270,39 @@ public class ContentController {
         return ResponseEntity.ok(ApiResponse.success("获取收藏列表成功", response));
     }
 
+    @GetMapping("/users/{userId}/favorites")
+    public ResponseEntity<ApiResponse<FavoritePageResponse>> listUserFavorites(
+        @PathVariable Long userId,
+        @RequestParam(name = "contentType", required = false) String contentType,
+        @RequestParam(name = "sortBy", required = false) String sortBy,
+        @RequestParam(name = "page", required = false) Integer page,
+        @RequestParam(name = "pageSize", required = false) Integer pageSize,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        // 验证授权（需要登录才能查看）
+        requireCurrentUserId(authorizationHeader);
+        FavoriteListQuery query = new FavoriteListQuery();
+        query.setContentType(contentType);
+        query.setSortBy(sortBy);
+        if (page != null) {
+            query.setPage(page);
+        }
+        if (pageSize != null) {
+            query.setPageSize(pageSize);
+        }
+        FavoritePageResponse response = contentApplicationService.listUserFavorites(userId, query);
+        return ResponseEntity.ok(ApiResponse.success("获取用户收藏列表成功", response));
+    }
+
     private Long requireCurrentUserId(String authorizationHeader) {
         return authContextService.resolve(authorizationHeader).getUserId();
+    }
+
+    private Long resolveCurrentUserId(String authorizationHeader) {
+        try {
+            return authContextService.resolve(authorizationHeader).getUserId();
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

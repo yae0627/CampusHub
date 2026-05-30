@@ -2,6 +2,7 @@ package com.campushub.campusbackend.application.user.service;
 
 import com.campushub.campusbackend.application.user.dto.request.AdminUserListQuery;
 import com.campushub.campusbackend.application.user.dto.request.UpdateUserStatusRequest;
+import com.campushub.campusbackend.application.user.dto.response.AdminUserDetailResponse;
 import com.campushub.campusbackend.application.user.dto.response.AdminUserPageResponse;
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserStatusResponse;
 
@@ -18,6 +19,15 @@ public interface UserAdminApplicationService {
      * @return 用户分页数据
      */
     AdminUserPageResponse listUsers(AdminUserListQuery query, Long adminId);
+
+    /**
+     * 查询用户详情（管理员视角）。
+     *
+     * @param userId  目标用户ID
+     * @param adminId 管理员ID
+     * @return 用户详情
+     */
+    AdminUserDetailResponse getUserDetail(Long userId, Long adminId);
 
     /**
      * 修改用户状态。

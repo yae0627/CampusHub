@@ -71,12 +71,9 @@ async function fetchDetail() {
     // 映射字段以适配 useContentActions
     detail.id = detail.contentId;
     detail.type = "demand";
-    detail.favorite = detail.favorited;
-
-    // 确保评论计数存在
-    if (typeof detail.commentCount !== "number") {
-      detail.commentCount = 0;
-    }
+    // 后端 DemandDetailResponse 现已包含 favorited 和 commentCount 字段，直接使用
+    detail.favorite = detail.favorited || false;
+    detail.commentCount = detail.commentCount || 0;
 
     demandDetail.value = detail;
 

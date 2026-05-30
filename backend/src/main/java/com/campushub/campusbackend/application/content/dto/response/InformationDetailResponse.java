@@ -18,6 +18,8 @@ public class InformationDetailResponse {
     private Long favoriteCount;
     private Long likeCount;
     private Long commentCount;
+    private Boolean liked;
+    private Boolean favorited;
     private List<ImageItemResponse> images;
     private String status;
     private LocalDateTime createdDate;
@@ -133,6 +135,22 @@ public class InformationDetailResponse {
 
     public void setUpdatedDate(LocalDateTime updatedDate) {
         this.updatedDate = updatedDate;
+    }
+
+    public Boolean getLiked() {
+        return liked;
+    }
+
+    public void setLiked(Boolean liked) {
+        this.liked = liked;
+    }
+
+    public Boolean getFavorited() {
+        return favorited;
+    }
+
+    public void setFavorited(Boolean favorited) {
+        this.favorited = favorited;
     }
 }
 

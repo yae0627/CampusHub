@@ -76,4 +76,18 @@ public interface CommentRepository {
      * @return true 表示存在
      */
     boolean existsById(Long commentId);
+
+    /**
+     * 原子递增评论点赞数。
+     *
+     * @param commentId 评论ID
+     */
+    void incrementLikeCount(Long commentId);
+
+    /**
+     * 原子递减评论点赞数。
+     *
+     * @param commentId 评论ID
+     */
+    void decrementLikeCount(Long commentId);
 }

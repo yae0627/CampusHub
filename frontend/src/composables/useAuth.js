@@ -13,6 +13,7 @@ import {
   clearAuthTokenAndUser,
   isLoggedIn as checkIsLoggedIn,
 } from "../services/httpClient";
+import { toEnglishCampus, toChineseCampus } from "../utils/campusConverter";
 
 export function useAuth() {
   const router = useRouter();
@@ -45,7 +46,7 @@ export function useAuth() {
         userId: user.userId || "",
         nickname: user.nickname || "校园用户",
         avatarUrl: user.avatarUrl || "",
-        campus: user.campus || "鼓楼校区",
+        campus: toChineseCampus(user.campus) || "鼓楼校区",
         email: user.email || "",
         identity: user.identity || "",
       });
@@ -67,9 +68,14 @@ export function useAuth() {
     try {
       const response = await getUserMe();
       if (response && response.data) {
-        const user = response.data;
-        saveCurrentUser(user);
-        Object.assign(userProfile, user);
+        // 保存时保留英文校区值（不转换），显示时再转换
+        saveCurrentUser(response.data);
+        // 显示时转换为中文
+        const displayUser = {
+          ...response.data,
+          campus: toChineseCampus(response.data.campus) || response.data.campus,
+        };
+        Object.assign(userProfile, displayUser);
         isLoggedIn.value = true;
       } else {
         logout();
@@ -89,6 +95,7 @@ export function useAuth() {
     try {
       const response = await loginApi(credentials);
       // loginApi 内部应该已经通过 saveAuthToken 和 saveCurrentUser 保存了状态
+      // 但需要确保校区被转换为中文
       isLoggedIn.value = true;
       syncUserState();
       return response;
@@ -107,7 +114,14 @@ export function useAuth() {
     loading.value = true;
     error.value = null;
     try {
-      const response = await registerApi(data);
+      // 将前端中文校区转换为后端英文枚举值
+      const registerData = {
+        ...data,
+        campus: toEnglishCampus(data.campus),
+      };
+      const response = await registerApi(registerData);
+      // 保存时保留英文校区值（不转换），显示时再转换
+      saveCurrentUser(response.data);
       return response;
     } catch (err) {
       error.value = err.message || "注册失败";

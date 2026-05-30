@@ -13,6 +13,7 @@ public class DemandListItemResponse {
     private String title;
     private String description;
     private Long authorId;
+    private String authorName;
     private List<String> tags;
     private String location;
     private BigDecimal reward;
@@ -20,6 +21,7 @@ public class DemandListItemResponse {
     private String campus;
     private Long viewCount;
     private Long favoriteCount;
+    private Boolean favorited;
     private List<ImageItemResponse> images;
     private String demandStatus;
     private String contentStatus;
@@ -55,6 +57,14 @@ public class DemandListItemResponse {
 
     public void setAuthorId(Long authorId) {
         this.authorId = authorId;
+    }
+
+    public String getAuthorName() {
+        return authorName;
+    }
+
+    public void setAuthorName(String authorName) {
+        this.authorName = authorName;
     }
 
     public List<String> getTags() {
@@ -111,6 +121,14 @@ public class DemandListItemResponse {
 
     public void setFavoriteCount(Long favoriteCount) {
         this.favoriteCount = favoriteCount;
+    }
+
+    public Boolean getFavorited() {
+        return favorited;
+    }
+
+    public void setFavorited(Boolean favorited) {
+        this.favorited = favorited;
     }
 
     public List<ImageItemResponse> getImages() {

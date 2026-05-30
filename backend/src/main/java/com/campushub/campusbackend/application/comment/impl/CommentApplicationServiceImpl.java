@@ -69,10 +69,7 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
         commentRepository.save(comment);
 
         if (targetType == CommentTargetType.CONTENT && parentCommentId == null) {
-            contentRepository.findInformationById(targetId).ifPresent(information -> {
-                information.incrementCommentCount();
-                contentRepository.saveInformation(information);
-            });
+            contentRepository.incrementCommentCount(targetId);
         }
 
         CreateCommentResponse response = new CreateCommentResponse();
@@ -151,10 +148,7 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
         commentRepository.save(comment);
 
         if (comment.getTargetType() == CommentTargetType.CONTENT && comment.getParentCommentId() == null) {
-            contentRepository.findInformationById(comment.getTargetId()).ifPresent(information -> {
-                information.decrementCommentCount();
-                contentRepository.saveInformation(information);
-            });
+            contentRepository.decrementCommentCount(comment.getTargetId());
         }
     }
 
@@ -165,8 +159,8 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
             .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_ERROR, "comment not found"));
         if (!commentLikeRepository.existsByCommentIdAndUserId(commentId, currentUser.getUserId())) {
             commentLikeRepository.save(commentId, currentUser.getUserId());
-            comment.setLikeCount(commentLikeRepository.countByCommentId(commentId));
-            commentRepository.save(comment);
+            commentRepository.incrementLikeCount(commentId);
+            comment.like(); // 内存同步，仅用于响应体
         }
 
         CommentLikeResponse response = new CommentLikeResponse();
@@ -182,8 +176,8 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
             .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_ERROR, "comment not found"));
         if (commentLikeRepository.existsByCommentIdAndUserId(commentId, currentUser.getUserId())) {
             commentLikeRepository.deleteByCommentIdAndUserId(commentId, currentUser.getUserId());
-            comment.setLikeCount(commentLikeRepository.countByCommentId(commentId));
-            commentRepository.save(comment);
+            commentRepository.decrementLikeCount(commentId);
+            comment.unlike(); // 内存同步，仅用于响应体
         }
 
         CommentLikeResponse response = new CommentLikeResponse();

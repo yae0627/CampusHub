@@ -92,29 +92,23 @@ async function addComment() {
     return;
   }
   try {
-    const parentId = replyingTo.value ? replyingTo.value.parentId : null;
-    const targetUserName =
-      replyingTo.value &&
-      replyingTo.value.parentId !== replyingTo.value.commentId
-        ? replyingTo.value.authorName
-        : null;
+    const parentCommentId = replyingTo.value ? replyingTo.value.commentId : null;
 
     const response = await createComment({
       targetId: props.targetId,
       targetType: props.targetType,
-      content: commentInput.value.trim(),
-      parentId,
-      targetUserName,
+      text: commentInput.value.trim(),
+      parentCommentId,
     });
 
     const newComment = response?.data || response;
 
-    if (!parentId) {
+    if (!parentCommentId) {
       newComment.replies = [];
       comments.value.unshift(newComment);
     } else {
       const parentComment = comments.value.find(
-        (c) => c.commentId === parentId,
+        (c) => c.commentId === parentCommentId,
       );
       if (parentComment) {
         if (!parentComment.replies) parentComment.replies = [];
@@ -172,7 +166,7 @@ onMounted(() => {
                 : ""
             }}</span>
           </div>
-          <div class="comment-content">{{ item.content }}</div>
+          <div class="comment-content">{{ item.text }}</div>
           <div class="comment-actions">
             <button
               :class="['action-btn', { 'action-btn--active': item.liked }]"
@@ -205,10 +199,7 @@ onMounted(() => {
               }}</span>
             </div>
             <div class="comment-content">
-              <span v-if="reply.targetUserName" class="reply-at"
-                >回复 {{ reply.targetUserName }}：</span
-              >
-              {{ reply.content }}
+              {{ reply.text }}
             </div>
             <div class="comment-actions">
               <button

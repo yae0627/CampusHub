@@ -55,7 +55,8 @@ async function fetchDetail() {
     // 映射字段以适配 useContentActions
     data.id = data.contentId;
     data.type = "information";
-    data.favorite = data.favorited;
+    // 后端 InformationDetailResponse 现已包含 favorited 字段，直接使用
+    data.favorite = data.favorited || false;
     data.likes = data.likeCount;
 
     informationDetail.value = data;
@@ -172,7 +173,9 @@ function submitReport() {
             type="button"
             @click="handleToggleLike(informationDetail)"
           >
-            <span>❤️ 已点赞</span>
+            <span>{{
+              informationDetail.liked ? "👍 已点赞" : "👍 点赞"
+            }}</span>
             <span class="count-badge">{{ informationDetail.likes }}</span>
           </button>
           <button

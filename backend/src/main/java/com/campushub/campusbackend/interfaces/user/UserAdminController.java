@@ -3,6 +3,7 @@ package com.campushub.campusbackend.interfaces.user;
 import com.campushub.campusbackend.application.common.AuthContextService;
 import com.campushub.campusbackend.application.user.dto.request.AdminUserListQuery;
 import com.campushub.campusbackend.application.user.dto.request.UpdateUserStatusRequest;
+import com.campushub.campusbackend.application.user.dto.response.AdminUserDetailResponse;
 import com.campushub.campusbackend.application.user.dto.response.AdminUserPageResponse;
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserStatusResponse;
 import com.campushub.campusbackend.application.user.service.UserAdminApplicationService;
@@ -41,6 +42,16 @@ public class UserAdminController {
         Long adminId = requireCurrentUserId(authorizationHeader);
         AdminUserPageResponse response = userAdminApplicationService.listUsers(query, adminId);
         return ResponseEntity.ok(ApiResponse.success("获取用户列表成功", response));
+    }
+
+    @GetMapping("/{userId}")
+    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> getUserDetail(
+        @PathVariable Long userId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long adminId = requireCurrentUserId(authorizationHeader);
+        AdminUserDetailResponse response = userAdminApplicationService.getUserDetail(userId, adminId);
+        return ResponseEntity.ok(ApiResponse.success("获取用户详情成功", response));
     }
 
     @PatchMapping("/{userId}/status")

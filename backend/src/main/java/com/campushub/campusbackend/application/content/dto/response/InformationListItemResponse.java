@@ -12,11 +12,14 @@ public class InformationListItemResponse {
     private String title;
     private String description;
     private Long authorId;
+    private String authorName;
     private List<String> tags;
     private Long viewCount;
     private Long favoriteCount;
     private Long likeCount;
     private Long commentCount;
+    private Boolean liked;
+    private Boolean favorited;
     private List<ImageItemResponse> images;
     private String status;
     private LocalDateTime createdDate;
@@ -51,6 +54,14 @@ public class InformationListItemResponse {
 
     public void setAuthorId(Long authorId) {
         this.authorId = authorId;
+    }
+
+    public String getAuthorName() {
+        return authorName;
+    }
+
+    public void setAuthorName(String authorName) {
+        this.authorName = authorName;
     }
 
     public List<String> getTags() {
@@ -91,6 +102,22 @@ public class InformationListItemResponse {
 
     public void setCommentCount(Long commentCount) {
         this.commentCount = commentCount;
+    }
+
+    public Boolean getLiked() {
+        return liked;
+    }
+
+    public void setLiked(Boolean liked) {
+        this.liked = liked;
+    }
+
+    public Boolean getFavorited() {
+        return favorited;
+    }
+
+    public void setFavorited(Boolean favorited) {
+        this.favorited = favorited;
     }
 
     public List<ImageItemResponse> getImages() {

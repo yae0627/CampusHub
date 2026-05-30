@@ -76,7 +76,7 @@ export function usePublish() {
 
       const basePayload = {
         title: title.value.trim(),
-        content: content.value.trim(),
+        description: content.value.trim(),
         tags: selectedTags.value,
       };
 
@@ -86,7 +86,7 @@ export function usePublish() {
           location: location.value.trim(),
           campus: selectedCampus.value,
           reward: Number(reward.value) || 0,
-          needApproval: needApproval.value,
+          isNeedAgree: needApproval.value,
         });
       } else {
         await createInformation(basePayload);

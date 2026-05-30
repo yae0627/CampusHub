@@ -16,10 +16,10 @@ public abstract class Content {
     private Long authorId;
     private String title;
     private String description;
-    private List<String> tags = new ArrayList<>();
     private List<Long> imageIds = new ArrayList<>();
     private Long viewCount;
     private Long favoriteCount;
+    private Long commentCount;
     private ContentStatus status;
     private LocalDateTime createdDate;
     private LocalDateTime updatedDate;
@@ -34,6 +34,7 @@ public abstract class Content {
         this.status = ContentStatus.PUBLISHED;
         this.viewCount = 0L;
         this.favoriteCount = 0L;
+        this.commentCount = 0L;
         this.createdDate = LocalDateTime.now();
         this.updatedDate = LocalDateTime.now();
     }
@@ -58,6 +59,21 @@ public abstract class Content {
      */
     public void incrementViewCount() {
         this.viewCount = (viewCount == null ? 0L : viewCount) + 1;
+    }
+
+    /**
+     * 评论数加一。
+     */
+    public void incrementCommentCount() {
+        this.commentCount = (commentCount == null ? 0L : commentCount) + 1;
+    }
+
+    /**
+     * 评论数减一，最低为0。
+     */
+    public void decrementCommentCount() {
+        long current = commentCount == null ? 0L : commentCount;
+        this.commentCount = Math.max(0L, current - 1);
     }
 
     public Long getContentId() {
@@ -100,14 +116,6 @@ public abstract class Content {
         this.description = requireNonBlank(description, "description");
     }
 
-    public List<String> getTags() {
-        return tags;
-    }
-
-    public void setTags(List<String> tags) {
-        this.tags = tags == null ? new ArrayList<>() : new ArrayList<>(tags);
-    }
-
     public List<Long> getImageIds() {
         return imageIds;
     }
@@ -130,6 +138,14 @@ public abstract class Content {
 
     public void setFavoriteCount(Long favoriteCount) {
         this.favoriteCount = favoriteCount == null ? 0L : favoriteCount;
+    }
+
+    public Long getCommentCount() {
+        return commentCount;
+    }
+
+    public void setCommentCount(Long commentCount) {
+        this.commentCount = commentCount == null ? 0L : commentCount;
     }
 
     public ContentStatus getStatus() {

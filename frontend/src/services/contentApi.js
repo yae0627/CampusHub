@@ -102,7 +102,7 @@ export function removeFavorite(contentId) {
 
 /** @param {string|number} contentId 资讯内容 ID */
 export function likeInformation(contentId) {
-  return requestJson(`/api/contents/information/${contentId}/likes`, {
+  return requestJson(`/api/contents/information/${contentId}/like`, {
     method: "POST",
     auth: true,
   });
@@ -110,7 +110,7 @@ export function likeInformation(contentId) {
 
 /** @param {string|number} contentId 资讯内容 ID */
 export function unlikeInformation(contentId) {
-  return requestJson(`/api/contents/information/${contentId}/likes`, {
+  return requestJson(`/api/contents/information/${contentId}/like`, {
     method: "DELETE",
     auth: true,
   });

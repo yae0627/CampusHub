@@ -17,7 +17,10 @@ import { isLoggedIn } from "../services/httpClient";
 import { getUserMe } from "../services/userApi";
 import { useProfile } from "../composables/useProfile";
 import { useAuth } from "../composables/useAuth";
+import { toChineseCampus } from "../utils/campusConverter";
+import { toChineseIdentity } from "../utils/identityConverter";
 import ArrowButton from "@/components/ArrowButton.vue";
+import AvatarSelector from "@/components/AvatarSelector.vue";
 
 const router = useRouter();
 const campusOptions = ["鼓楼校区", "仙林校区", "浦口校区", "苏州校区"];
@@ -48,7 +51,6 @@ const profileDraft = reactive({
   nickname: "",
   campus: "",
   email: "",
-  avatarUrl: "",
 });
 
 // 修改密码表单数据
@@ -70,12 +72,12 @@ const expandedAction = ref(null);
 const editProfileVisible = ref(false);
 const campusMenuOpen = ref(false);
 const notLoggedIn = ref(false);
+const showAvatarSelector = ref(false);
 const confirmDialog = reactive({
   visible: false,
   type: "",
   message: "",
 });
-const avatarInputRef = ref(null);
 
 const avatarLetter = computed(() =>
   (user.nickname?.trim()?.slice(0, 1) || "U").toUpperCase(),
@@ -99,7 +101,6 @@ function openProfileEditor() {
   profileDraft.nickname = user.nickname;
   profileDraft.campus = user.campus || campusOptions[0];
   profileDraft.email = user.email;
-  profileDraft.avatarUrl = user.avatarUrl;
   campusMenuOpen.value = false;
   editProfileVisible.value = true;
 }
@@ -118,20 +119,9 @@ function pickCampus(campus) {
   campusMenuOpen.value = false;
 }
 
-function triggerAvatarPicker() {
-  avatarInputRef.value?.click();
-}
-
-function handleAvatarInput(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = () => {
-    profileDraft.avatarUrl =
-      typeof reader.result === "string" ? reader.result : "";
-  };
-  reader.readAsDataURL(file);
+function handleAvatarUpdated(newAvatarUrl) {
+  user.avatarUrl = newAvatarUrl;
+  showAvatarSelector.value = false;
 }
 
 async function handleSaveProfile() {
@@ -146,7 +136,6 @@ async function handleSaveProfile() {
     nickname: profileDraft.nickname.trim(),
     campus: profileDraft.campus,
     email: profileDraft.email.trim(),
-    avatarUrl: profileDraft.avatarUrl,
   });
 
   if (success) {
@@ -174,9 +163,9 @@ async function handleChangePassword() {
   }
 
   const success = await changePasswordAction({
-    oldPassword: passwordForm.oldPassword,
+    currentPassword: passwordForm.oldPassword,
     newPassword: passwordForm.newPassword,
-    confirmPassword: passwordForm.confirmPassword,
+    confirmNewPassword: passwordForm.confirmPassword,
   });
 
   if (success) {
@@ -227,8 +216,8 @@ async function fetchMe() {
     const response = await getUserMe();
     const data = response.data;
     user.nickname = data.nickname || "校园用户";
-    user.identity = data.role === "ADMIN" ? "管理员" : "学生";
-    user.campus = data.campus || "未设置";
+    user.identity = toChineseIdentity(data.identity) || "普通用户";
+    user.campus = toChineseCampus(data.campus) || "未设置";
     user.email = data.email || "未设置邮箱";
     user.avatarUrl = data.avatarUrl || "";
   } catch (err) {
@@ -259,14 +248,15 @@ onMounted(() => {
     <!-- 已登录内容 -->
     <template v-else>
       <section class="profile-header card-shell">
-        <div class="avatar-container">
+        <div class="avatar-container" @click="showAvatarSelector = true" style="cursor: pointer;">
           <img
             v-if="user.avatarUrl"
             :src="user.avatarUrl"
             alt="用户头像"
             class="avatar"
+            title="点击更换头像"
           />
-          <div v-else class="avatar avatar--fallback">{{ avatarLetter }}</div>
+          <div v-else class="avatar avatar--fallback" title="点击更换头像">{{ avatarLetter }}</div>
 
           <div class="user-info">
             <h2>{{ user.nickname }}</h2>
@@ -480,35 +470,7 @@ onMounted(() => {
           <section class="modal">
             <h3>编辑个人资料</h3>
 
-            <div class="avatar-upload-row">
-              <span class="field-label">头像</span>
-              <button
-                class="avatar-upload-trigger"
-                type="button"
-                @click="triggerAvatarPicker"
-                :title="
-                  profileDraft.avatarUrl ? '点击更换头像' : '点击选择头像'
-                "
-              >
-                <img
-                  v-if="profileDraft.avatarUrl"
-                  :src="profileDraft.avatarUrl"
-                  alt="头像预览"
-                  class="avatar-preview"
-                />
-                <span v-else class="avatar-placeholder">{{
-                  profileDraft.nickname.slice(0, 1) || "?"
-                }}</span>
-                <span class="avatar-overlay">更换</span>
-              </button>
-              <input
-                ref="avatarInputRef"
-                class="avatar-input-hidden"
-                type="file"
-                accept="image/*"
-                @change="handleAvatarInput"
-              />
-            </div>
+
 
             <label class="field-row">
               <span class="field-label">昵称</span>
@@ -605,6 +567,32 @@ onMounted(() => {
           </section>
         </div>
       </Teleport>
+
+      <Teleport to="body">
+        <div
+          v-if="showAvatarSelector"
+          class="overlay"
+          @click.self="showAvatarSelector = false"
+        >
+          <section class="modal">
+            <h3>更换头像</h3>
+            <AvatarSelector
+              :nickname="user.nickname"
+              :avatar-url="user.avatarUrl"
+              @avatar-updated="handleAvatarUpdated"
+            />
+            <div class="modal-actions">
+              <button
+                class="secondary-button"
+                type="button"
+                @click="showAvatarSelector = false"
+              >
+                关闭
+              </button>
+            </div>
+          </section>
+        </div>
+      </Teleport>
     </template>
   </main>
 </template>
@@ -671,6 +659,12 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.avatar-container:hover {
+  opacity: 0.8;
 }
 
 .avatar {
@@ -1063,68 +1057,7 @@ hr {
   margin-top: 4px;
 }
 
-.avatar-upload-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
 
-.avatar-upload-trigger {
-  position: relative;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  overflow: hidden;
-  border: 2px solid var(--line-default);
-  background: var(--color-primary-soft);
-  cursor: pointer;
-  padding: 0;
-  transition: border-color 0.2s ease;
-}
-
-.avatar-upload-trigger:hover {
-  border-color: var(--color-primary);
-}
-
-.avatar-preview {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.avatar-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-primary-hover);
-}
-
-.avatar-overlay {
-  position: absolute;
-  inset: auto 0 0 0;
-  padding: 4px 0;
-  font-size: 0.7rem;
-  color: var(--text-inverse);
-  background: rgba(0, 0, 0, 0.55);
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.avatar-upload-trigger:hover .avatar-overlay {
-  opacity: 1;
-}
-
-.avatar-input-hidden {
-  display: none;
-}
 
 @media (max-width: 680px) {
   .profile-header {

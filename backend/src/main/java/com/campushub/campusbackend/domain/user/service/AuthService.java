@@ -55,7 +55,8 @@ public class AuthService {
         newUser.setCampus(campus);
         newUser.setRegistrationDate(LocalDateTime.now());
 
-        return userRepository.save(newUser);
+        userRepository.save(newUser);
+        return newUser;
     }
 
     /**
@@ -84,11 +85,11 @@ public class AuthService {
         }
 
         user.recordLogin(LocalDateTime.now());
-        User savedUser = userRepository.save(user);
+        userRepository.save(user);
 
-        String token = tokenService.issueToken(savedUser);
+        String token = tokenService.issueToken(user);
 
-        return new LoginResult(savedUser, token);
+        return new LoginResult(user, token);
     }
 
     /**

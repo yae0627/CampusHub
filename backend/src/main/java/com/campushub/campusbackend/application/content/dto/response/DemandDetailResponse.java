@@ -22,6 +22,8 @@ public class DemandDetailResponse {
     private String campus;
     private Long viewCount;
     private Long favoriteCount;
+    private Long commentCount;
+    private Boolean favorited;
     private List<ImageItemResponse> images;
     private String demandStatus;
     private String contentStatus;
@@ -132,6 +134,14 @@ public class DemandDetailResponse {
         this.favoriteCount = favoriteCount;
     }
 
+    public Long getCommentCount() {
+        return commentCount;
+    }
+
+    public void setCommentCount(Long commentCount) {
+        this.commentCount = commentCount;
+    }
+
     public List<ImageItemResponse> getImages() {
         return images;
     }
@@ -170,6 +180,14 @@ public class DemandDetailResponse {
 
     public void setUpdatedDate(LocalDateTime updatedDate) {
         this.updatedDate = updatedDate;
+    }
+
+    public Boolean getFavorited() {
+        return favorited;
+    }
+
+    public void setFavorited(Boolean favorited) {
+        this.favorited = favorited;
     }
 }
 

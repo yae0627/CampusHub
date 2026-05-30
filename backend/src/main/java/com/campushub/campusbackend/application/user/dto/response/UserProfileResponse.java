@@ -1,5 +1,6 @@
 package com.campushub.campusbackend.application.user.dto.response;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -14,6 +15,7 @@ public class UserProfileResponse {
     private String avatarUrl;
     private String identity;
     private String status;
+    private BigDecimal creditScore;
     private LocalDateTime registrationDate;
     private LocalDateTime lastLoginDate;
     private LocalDateTime updatedDate;
@@ -80,6 +82,14 @@ public class UserProfileResponse {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public BigDecimal getCreditScore() {
+        return creditScore;
+    }
+
+    public void setCreditScore(BigDecimal creditScore) {
+        this.creditScore = creditScore;
     }
 
     public LocalDateTime getRegistrationDate() {

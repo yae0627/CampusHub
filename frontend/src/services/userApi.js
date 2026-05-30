@@ -1,5 +1,7 @@
 import { getCurrentUser, requestJson } from "./httpClient";
 import { getDemandsList, getInformationList } from "./contentApi";
+import { toChineseCampus, toEnglishCampus } from "../utils/campusConverter";
+import { toChineseIdentity } from "../utils/identityConverter";
 
 /**
  * 用户接口（UserController）
@@ -12,7 +14,7 @@ import { getDemandsList, getInformationList } from "./contentApi";
  */
 
 function resolveCurrentUserId(fallbackUserId) {
-  if (fallbackUserId) {
+  if (fallbackUserId && fallbackUserId !== "current" && fallbackUserId !== "self") {
     return fallbackUserId;
   }
 
@@ -78,7 +80,7 @@ export async function updateProfile(payload, userId) {
 /**
  * 修改密码
  * @param {string|number} userId 用户 ID
- * @param {{oldPassword:string,newPassword:string,confirmPassword?:string}} payload 密码参数
+ * @param {{currentPassword:string,newPassword:string,confirmNewPassword:string}} payload 密码参数
  * @returns {Promise<any>}
  */
 export async function changeUserPassword(userId, payload) {
@@ -92,7 +94,7 @@ export async function changeUserPassword(userId, payload) {
 /**
  * 修改“当前登录用户”密码。
  * 若未显式传入 userId，则尝试从 campushub_user 推断。
- * @param {{oldPassword:string,newPassword:string,confirmPassword?:string}} payload 密码参数
+ * @param {{currentPassword:string,newPassword:string,confirmNewPassword:string}} payload 密码参数
  * @param {string|number} [userId] 可选用户 ID
  * @returns {Promise<any>}
  */
@@ -151,15 +153,19 @@ export async function getMyFavorites() {
  * @returns {Promise<{userId: string, nickname: string, identity: string, credit: number, email: string, campus: string}>}
  */
 export async function getUserProfile(userId) {
-  const response = await getUserById(userId);
+  const id = resolveCurrentUserId(userId);
+  if (!id) {
+    throw new Error("无法获取用户信息。请先登录后重试。");
+  }
+  const response = await getUserById(id);
   const user = response.data;
   return {
     userId: user.userId || user.id,
     nickname: user.nickname,
-    identity: user.identity || "普通用户",
-    credit: user.credit || 0,
+    identity: toChineseIdentity(user.identity) || "普通用户",
+    credit: user.creditScore || user.credit || 0,
     email: user.email || "",
-    campus: user.campus || "",
+    campus: toChineseCampus(user.campus) || "",
   };
 }
 
@@ -171,7 +177,11 @@ export async function getUserProfile(userId) {
  * @returns {Promise<Array>}
  */
 export async function getUserDemands(userId, params = {}) {
-  return getDemandsList({ ...params, userId });
+  const id = resolveCurrentUserId(userId);
+  if (!id) {
+    throw new Error("无法获取用户需求列表。请先登录后重试。");
+  }
+  return getDemandsList({ ...params, userId: id });
 }
 
 /**
@@ -182,7 +192,11 @@ export async function getUserDemands(userId, params = {}) {
  * @returns {Promise<Array>}
  */
 export async function getUserInformation(userId, params = {}) {
-  return getInformationList({ ...params, userId });
+  const id = resolveCurrentUserId(userId);
+  if (!id) {
+    throw new Error("无法获取用户资讯列表。请先登录后重试。");
+  }
+  return getInformationList({ ...params, userId: id });
 }
 
 /**
@@ -192,7 +206,11 @@ export async function getUserInformation(userId, params = {}) {
  * @returns {Promise<Array>}
  */
 export async function getUserFavorites(userId, params = {}) {
-  const queryParams = { ...params, userId };
+  const id = resolveCurrentUserId(userId);
+  if (!id) {
+    throw new Error("无法获取用户收藏列表。请先登录后重试。");
+  }
+  const queryParams = { ...params, userId: id };
   const query = new URLSearchParams();
 
   Object.entries(queryParams).forEach(([key, value]) => {
@@ -202,8 +220,39 @@ export async function getUserFavorites(userId, params = {}) {
   });
 
   const queryString = query.toString() ? `?${query.toString()}` : "";
-  return requestJson(`/api/users/${userId}/favorites${queryString}`, {
+  return requestJson(`/api/users/${id}/favorites${queryString}`, {
     method: "GET",
     auth: true,
   });
+}
+
+/**
+ * 更新用户头像
+ * @param {string|number} userId 用户 ID
+ * @param {number|string} imageId 图片 ID（通过 POST /api/images 上传得到）
+ * @returns {Promise<any>} 返回 UpdateUserAvatarResponse，包含新的 avatarUrl
+ */
+export async function updateUserAvatar(userId, imageId) {
+  return requestJson(`/api/users/${userId}/avatar`, {
+    method: "PUT",
+    auth: true,
+    body: { imageId },
+  });
+}
+
+/**
+ * 更新"当前登录用户"头像。
+ * 若未显式传入 userId，则尝试从 campushub_user 推断。
+ * @param {number|string} imageId 图片 ID
+ * @param {string|number} [userId] 可选用户 ID
+ * @returns {Promise<any>}
+ */
+export async function updateCurrentUserAvatar(imageId, userId) {
+  const id = resolveCurrentUserId(userId);
+
+  if (!id) {
+    throw new Error("缺少 userId，无法更新头像。请先登录后重试。");
+  }
+
+  return updateUserAvatar(id, imageId);
 }

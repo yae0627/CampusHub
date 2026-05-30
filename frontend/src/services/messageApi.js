@@ -112,7 +112,7 @@ export async function getConversationMessages(conversationId, options = {}) {
  * 发送消息
  * @param {string|number} participantId - 接收方用户ID
  * @param {string} content - 消息内容
- * @param {string} type - 消息类型 ('TEXT' | 'ORDER_NOTIFICATION' | 'REVIEW_NOTIFICATION' | 'DISPUTE_NOTIFICATION' | 'SYSTEM_NOTIFICATION')
+ * @param {string} type - 消息类型 ('TEXT' | 'ORDER_NOTIFICATION' | 'CREDIT_NOTIFICATION' | 'SYSTEM_NOTIFICATION' | 'CONFLICT_NOTIFICATION')
  * @returns {Promise<{data: Object}>}
  */
 export async function sendMessage(participantId, content, type = "TEXT") {

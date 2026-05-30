@@ -49,7 +49,15 @@ public interface UserRepository {
 	 * @param user 待保存用户
 	 * @return 保存后的用户
 	 */
-	User save(User user);
+	void save(User user);
+
+	/**
+	 * 根据ID列表批量查询用户。
+	 *
+	 * @param userIds 用户ID列表
+	 * @return 用户列表
+	 */
+	List<User> findAllByIds(List<Long> userIds);
 
 	/**
 	 * 分页查询用户列表。

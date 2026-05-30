@@ -2,6 +2,7 @@ package com.campushub.campusbackend.application.user.impl;
 
 import com.campushub.campusbackend.application.user.dto.request.AdminUserListQuery;
 import com.campushub.campusbackend.application.user.dto.request.UpdateUserStatusRequest;
+import com.campushub.campusbackend.application.user.dto.response.AdminUserDetailResponse;
 import com.campushub.campusbackend.application.user.dto.response.AdminUserListItemResponse;
 import com.campushub.campusbackend.application.user.dto.response.AdminUserPageResponse;
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserStatusResponse;
@@ -50,6 +51,13 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
     }
 
     @Override
+    public AdminUserDetailResponse getUserDetail(Long userId, Long adminId) {
+        requireAdmin(adminId);
+        User targetUser = requireUser(userId);
+        return toDetailResponse(targetUser);
+    }
+
+    @Override
     public UpdateUserStatusResponse updateUserStatus(Long userId, UpdateUserStatusRequest request, Long adminId) {
         requireAdmin(adminId);
         validateRequest(request);
@@ -63,8 +71,8 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
 
         User targetUser = requireUser(userId);
         targetUser.changeStatus(request.getStatus());
-        User savedUser = userRepository.save(targetUser);
-        return toUpdateStatusResponse(savedUser);
+        userRepository.save(targetUser);
+        return toUpdateStatusResponse(targetUser);
     }
 
     private void requireAdmin(Long adminId) {
@@ -103,6 +111,22 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
         response.setNickname(user.getNickname());
         response.setCampus(user.getCampus() == null ? null : user.getCampus().name());
         response.setEmail(user.getEmail());
+        response.setIdentity(user.getIdentity());
+        response.setStatus(user.getStatus());
+        response.setRegistrationDate(user.getRegistrationDate());
+        response.setLastLoginDate(user.getLastLoginDate());
+        response.setUpdatedDate(user.getUpdatedDate());
+        return response;
+    }
+
+    private AdminUserDetailResponse toDetailResponse(User user) {
+        AdminUserDetailResponse response = new AdminUserDetailResponse();
+        response.setUserId(user.getUserId() == null ? null : String.valueOf(user.getUserId()));
+        response.setStudentId(user.getStudentId());
+        response.setNickname(user.getNickname());
+        response.setCampus(user.getCampus() == null ? null : user.getCampus().name());
+        response.setEmail(user.getEmail());
+        response.setAvatarUrl(user.getAvatarUrl());
         response.setIdentity(user.getIdentity());
         response.setStatus(user.getStatus());
         response.setRegistrationDate(user.getRegistrationDate());

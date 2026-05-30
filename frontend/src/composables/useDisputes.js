@@ -29,12 +29,12 @@ export function useDisputes() {
 
   // 前端计算属性：根据 activeTab、displayStatus、searchKeyword 进行过滤
   const disputes = computed(() => {
-    let filtered = allDisputes.value;
+    let filtered = Array.isArray(allDisputes.value) ? allDisputes.value : [];
 
     // 根据 scope 筛选（我的纠纷 vs 全部纠纷）
     if (activeTab.value === "my") {
       // 获取当前用户信息（从 localStorage 或其他方式）
-      const userStr = localStorage.getItem("currentUser");
+      const userStr = localStorage.getItem("campushub_user");
       const currentUser = userStr ? JSON.parse(userStr) : null;
       if (currentUser?.userId) {
         filtered = filtered.filter(

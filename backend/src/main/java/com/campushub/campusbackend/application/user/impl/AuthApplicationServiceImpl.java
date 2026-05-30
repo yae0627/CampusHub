@@ -7,25 +7,40 @@ import com.campushub.campusbackend.application.user.dto.response.RegisterRespons
 import com.campushub.campusbackend.application.user.service.AuthApplicationService;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
+import com.campushub.campusbackend.domain.credit.model.Credit;
+import com.campushub.campusbackend.domain.credit.repository.CreditRepository;
 import com.campushub.campusbackend.domain.user.enums.Campus;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.service.AuthService;
 import com.campushub.campusbackend.domain.user.service.LoginResult;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 认证应用服务实现。
  */
 @Service
 public class AuthApplicationServiceImpl implements AuthApplicationService {
+	
+	private static final double INITIAL_CREDIT_SCORE = 80.0;
+	
+	private static final Pattern UPPER = Pattern.compile("[A-Z]");
+	private static final Pattern LOWER = Pattern.compile("[a-z]");
+	private static final Pattern DIGIT = Pattern.compile("\\d");
+	private static final Pattern SPECIAL = Pattern.compile("[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?`~]");
+	
 	private final AuthService authService;
+	private final CreditRepository creditRepository;
 
-	public AuthApplicationServiceImpl(AuthService authService) {
+	public AuthApplicationServiceImpl(AuthService authService, CreditRepository creditRepository) {
 		this.authService = Objects.requireNonNull(authService, "authService cannot be null");
+		this.creditRepository = Objects.requireNonNull(creditRepository, "creditRepository cannot be null");
 	}
 
 	@Override
+	@Transactional
 	public RegisterResponse register(RegisterRequest request) {
 		validateRegisterRequest(request);
 
@@ -35,6 +50,9 @@ public class AuthApplicationServiceImpl implements AuthApplicationService {
 			request.getNickname(),
 			parseCampus(request.getCampus())
 		);
+
+		// 为新用户创建信用账户，初始分为 80
+		createInitialCredit(user.getUserId());
 
 		RegisterResponse response = new RegisterResponse();
 		response.setUserId(user.getUserId() == null ? null : String.valueOf(user.getUserId()));
@@ -108,11 +126,11 @@ public class AuthApplicationServiceImpl implements AuthApplicationService {
 			return false;
 		}
 		int categories = 0;
-		if (password.matches(".*[A-Z].*")) categories++;
-		if (password.matches(".*[a-z].*")) categories++;
-		if (password.matches(".*\\d.*")) categories++;
-		if (password.matches(".*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?`~].*")) categories++;
-		return categories >= 2;
+		if (UPPER.matcher(password).find()) categories++;
+		if (LOWER.matcher(password).find()) categories++;
+		if (DIGIT.matcher(password).find()) categories++;
+		if (SPECIAL.matcher(password).find()) categories++;
+		return categories >= 3;
 	}
 
 	private Campus parseCampus(String campusText) {
@@ -125,5 +143,21 @@ public class AuthApplicationServiceImpl implements AuthApplicationService {
 
 	private boolean isBlank(String text) {
 		return text == null || text.isBlank();
+	}
+
+	/**
+	 * 为新注册用户创建初始信用账户。
+	 * 
+	 * @param userId 用户 ID
+	 */
+	private void createInitialCredit(Long userId) {
+		if (userId == null) {
+			return;
+		}
+		
+		Credit credit = new Credit();
+		credit.setUserId(userId);
+		credit.setCreditScore(INITIAL_CREDIT_SCORE);
+		creditRepository.save(credit);
 	}
 }

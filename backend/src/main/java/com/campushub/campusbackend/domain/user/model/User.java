@@ -29,10 +29,10 @@ public class User {
     /**
      * 创建默认用户实例。
      * <p>
-     * 默认身份为 {@link Identity#REGULAR}，默认状态为 {@link UserStatus#NORMAL}。
+     * 默认身份为 {@link Identity#NORMAL}，默认状态为 {@link UserStatus#NORMAL}。
      */
     public User() {
-        this.identity = Identity.REGULAR;
+        this.identity = Identity.NORMAL;
         this.status = UserStatus.NORMAL;
         this.registrationDate = LocalDateTime.now();
         this.updatedDate = LocalDateTime.now();
@@ -52,7 +52,7 @@ public class User {
      * @param lastLoginDate 上次登录时间
      * @param updatedDate 更新时间，为空时使用当前时间
      * @param identity 身份，为空时默认普通用户
-     * @param status 状态，为空时默认正常状态tus 
+     * @param status 状态，为空时默认正常状态
      */
     public User(Long userId, String passwordHash, String nickname, Campus campus, String studentId, String email, String avatarUrl,
                 LocalDateTime registrationDate, LocalDateTime lastLoginDate, LocalDateTime updatedDate,
@@ -67,7 +67,7 @@ public class User {
         this.registrationDate = registrationDate == null ? LocalDateTime.now() : registrationDate;
         this.lastLoginDate = lastLoginDate;
         this.updatedDate = updatedDate == null ? LocalDateTime.now() : updatedDate;
-        this.identity = identity == null ? Identity.REGULAR : identity;
+        this.identity = identity == null ? Identity.NORMAL : identity;
         this.status = status == null ? UserStatus.NORMAL : status;
     }
 
