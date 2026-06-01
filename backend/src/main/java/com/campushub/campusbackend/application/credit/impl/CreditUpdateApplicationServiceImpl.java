@@ -5,6 +5,7 @@ import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.credit.enums.CreditChangeType;
 import com.campushub.campusbackend.domain.credit.enums.CreditLevel;
+import com.campushub.campusbackend.domain.credit.event.CreditChangeEvent;
 import com.campushub.campusbackend.domain.credit.event.CreditLevelChangeEvent;
 import com.campushub.campusbackend.domain.credit.model.Credit;
 import com.campushub.campusbackend.domain.credit.model.CreditRecord;
@@ -51,7 +52,7 @@ public class CreditUpdateApplicationServiceImpl implements CreditUpdateApplicati
     @Override
     @Transactional
     public void updateCreditByReviews(Long clientId, Long providerId,
-                                     BigDecimal clientScore, BigDecimal providerScore) {
+                                     BigDecimal clientScore, BigDecimal providerScore, Long relatedOrderId) {
         try {
             logger.info("根据订单评价更新信用: 需求方={}, 评分={}, 协助方={}, 评分={}",
                 clientId, clientScore, providerId, providerScore);
@@ -68,11 +69,11 @@ public class CreditUpdateApplicationServiceImpl implements CreditUpdateApplicati
             
             // 更新需求方信用
             updateCreditWithRecord(clientId, clientCreditDelta, 
-                CreditChangeType.REVIEW_RATING, null);
+                CreditChangeType.REVIEW_RATING, relatedOrderId);
             
             // 更新协助方信用
             updateCreditWithRecord(providerId, providerCreditDelta,
-                CreditChangeType.REVIEW_RATING, null);
+                CreditChangeType.REVIEW_RATING, relatedOrderId);
             
             logger.info("订单评价信用更新完成: 需求方={}, 协助方={}", clientId, providerId);
             
@@ -200,6 +201,10 @@ public class CreditUpdateApplicationServiceImpl implements CreditUpdateApplicati
             // 记录变化日志
             CreditRecord record = CreditRecord.createRecord(userId, changeAmount, changeType, relatedId);
             creditRecordRepository.save(record);
+
+            // 发布信用变化事件
+            CreditChangeEvent changeEvent = new CreditChangeEvent(userId, changeAmount, changeType, credit.getCreditScore(), relatedId);
+            eventPublisher.publish(changeEvent);
             
             logger.info("用户信用更新完成: userId={}, 新积分={}, 变化={}", 
                 userId, credit.getCreditScore(), changeAmount);

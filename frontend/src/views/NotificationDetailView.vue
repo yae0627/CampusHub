@@ -20,131 +20,63 @@ const notificationsListRef = ref(null);
 // ===== 计算属性 =====
 const notificationId = computed(() => route.params.id);
 
-// 同类型的所有通知（按时间倒序排列）
+// 同类型的通知列表（按时间倒序）
 const notificationsOfType = computed(() => {
   if (!notification.value || !allNotifications.value.length) return [];
-
   return allNotifications.value
-    .filter(
-      (n) =>
-        getNotificationCategory(n.type) ===
-        getNotificationCategory(notification.value.type),
-    )
+    .filter((n) => n.type === notification.value.type)
     .sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate));
 });
 
-// 通知分类
-function getNotificationCategory(type) {
-  if (type === "order_requested" || type === "order_accepted")
-    return "order_request";
-  if (type.startsWith("order_")) return "order_status";
-  if (type === "credit_changed") return "credit";
-  if (type === "comment_reply" || type === "like_notification")
-    return "interaction";
-  return "other";
-}
-
-function getCategoryLabel(category) {
-  const labels = {
-    order_request: "接单请求",
-    order_status: "订单状态",
-    credit: "信用变更",
-    interaction: "互动通知",
-  };
-  return labels[category] || "系统通知";
-}
-
-// 根据通知类型获取 icon
-function getNotificationIcon(type) {
-  const icons = {
-    order_requested: "📦",
-    order_accepted: "✅",
-    order_created: "📦",
-    order_rejected: "❌",
-    order_completed: "✅",
-    order_cancelled: "🚫",
-    order_disputed: "⚠️",
-    order_reviewed: "⭐",
-    order_status_changed: "📋",
-    credit_changed: "💰",
-    comment_reply: "💬",
-    like_notification: "❤️",
-  };
-  return icons[type] || "📬";
-}
-
-// 根据通知类型获取色彩标签
+// 后端 MessageType 枚举 → 前端展示
 function getTypeLabel(type) {
   const labels = {
-    order_requested: "接单请求",
-    order_accepted: "接单接受",
-    order_created: "订单创建",
-    order_rejected: "接单拒绝",
-    order_completed: "订单完成",
-    order_cancelled: "订单取消",
-    order_disputed: "订单投诉",
-    order_reviewed: "收到评价",
-    order_status_changed: "订单更新",
-    credit_changed: "信用变更",
-    comment_reply: "评论回复",
-    like_notification: "获赞通知",
+    ORDER_NOTIFICATION: "订单通知",
+    CREDIT_NOTIFICATION: "信用通知",
+    CONFLICT_NOTIFICATION: "冲突通知",
+    SYSTEM_NOTIFICATION: "系统通知",
   };
   return labels[type] || "系统通知";
 }
 
+function getTypeIcon(type) {
+  const icons = {
+    ORDER_NOTIFICATION: "📦",
+    CREDIT_NOTIFICATION: "💰",
+    CONFLICT_NOTIFICATION: "⚠️",
+    SYSTEM_NOTIFICATION: "📬",
+  };
+  return icons[type] || "📬";
+}
+
+// 根据 type + title 判断是否为信用分变动（纯系统通知展示）
+function isCreditSystemNotification() {
+  if (!notification.value) return false;
+  return notification.value.type === "CREDIT_NOTIFICATION";
+}
+
 // 获取详情页链接
+// relatedId 在不同类型下含义不同：ORDER_NOTIFICATION → orderId, CONFLICT_NOTIFICATION → disputeId/reportId
 function getDetailLink() {
   if (!notification.value) return null;
+  const { type, relatedId } = notification.value;
 
-  const { type, orderId, contentId } = notification.value;
-
-  // 订单相关通知
-  if (type.startsWith("order_") && orderId) {
-    return `/orders/${orderId}`;
+  if (type === "ORDER_NOTIFICATION" && relatedId) {
+    return `/orders/${relatedId}`;
   }
-
-  // 接单拒绝、接单请求相关，跳转需求
-  if ((type === "order_requested" || type === "order_rejected") && contentId) {
-    return `/demand/${contentId}`;
-  }
-
-  // 信用通知
-  if (type === "credit_changed") {
+  if (type === "CREDIT_NOTIFICATION") {
     return "/credit";
   }
-
-  // 其他互动通知，跳转相关内容
-  if (contentId) {
-    // 判断是需求还是咨询
-    if (contentId.startsWith("d-")) {
-      return `/demand/${contentId}`;
-    } else if (contentId.startsWith("i-")) {
-      return `/information/${contentId}`;
-    }
-  }
-
+  // CONFLICT_NOTIFICATION / SYSTEM_NOTIFICATION 无详情页链接
   return null;
 }
 
-// 是否是系统通知（没有关联内容的纯信用通知）
-function isSystemNotification() {
-  return (
-    notification.value &&
-    notification.value.type === "credit_changed" &&
-    !notification.value.contentId
-  );
-}
-
-// 获取详情按钮文本
 function getActionButtonText() {
   if (!notification.value) return "查看详情";
+  const { type } = notification.value;
 
-  const { type, orderId } = notification.value;
-
-  if (orderId) return "查看订单";
-  if (type === "credit_changed") return "查看信用";
-  if (type.startsWith("order_")) return "查看需求";
-
+  if (type === "ORDER_NOTIFICATION") return "查看订单";
+  if (type === "CREDIT_NOTIFICATION") return "查看信用";
   return "查看详情";
 }
 
@@ -159,12 +91,11 @@ async function fetchNotification() {
     allNotifications.value = allNotifs;
 
     const found = allNotifs.find(
-      (n) => n.notificationId === notificationId.value,
+      (n) => String(n.notificationId) === String(notificationId.value),
     );
 
     if (found) {
       notification.value = found;
-      // 标记为已读
       if (!found.isRead) {
         await messageApi.markNotificationAsRead(notificationId.value);
       }
@@ -191,11 +122,9 @@ function goBack() {
 
 function selectNotification(notif) {
   notification.value = notif;
-  // 标记为已读
   if (!notif.isRead) {
     messageApi.markNotificationAsRead(notif.notificationId);
   }
-  // 滚动列表使该通知可见
   if (notificationsListRef.value) {
     setTimeout(() => {
       const selectedItem =
@@ -215,7 +144,6 @@ onMounted(() => {
 
 <template>
   <div class="notification-detail-container">
-    <!-- 顶部导航 -->
     <PageHeader
       title="通知详情"
       :showSearch="false"
@@ -239,12 +167,14 @@ onMounted(() => {
       <p>请先登录</p>
     </div>
 
-    <!-- 通知详情内容 -->
-    <div v-else-if="notification" class="notification-content">
-      <!-- 系统通知（居中） -->
-      <div v-if="isSystemNotification()" class="system-notification">
+    <!-- 信用通知（居中展示） -->
+    <div
+      v-else-if="notification && isCreditSystemNotification()"
+      class="notification-content"
+    >
+      <div class="system-notification">
         <div class="system-icon">
-          {{ getNotificationIcon(notification.type) }}
+          {{ getTypeIcon(notification.type) }}
         </div>
         <h2 class="system-title">{{ notification.title }}</h2>
         <p class="system-content">{{ notification.content }}</p>
@@ -252,20 +182,25 @@ onMounted(() => {
           {{ new Date(notification.createdDate).toLocaleString("zh-CN") }}
         </p>
 
-        <!-- 操作按钮 -->
         <div class="action-buttons">
-          <button @click="navigateToDetail()" class="btn-detail">
+          <button
+            v-if="getDetailLink()"
+            @click="navigateToDetail()"
+            class="btn-detail"
+          >
             {{ getActionButtonText() }}
           </button>
           <button @click="goBack" class="btn-back">返回</button>
         </div>
       </div>
+    </div>
 
-      <!-- 普通通知（左对齐） -->
-      <div v-else class="normal-notification">
+    <!-- 普通通知 -->
+    <div v-else-if="notification" class="notification-content">
+      <div class="normal-notification">
         <div class="notification-header">
           <span class="notification-icon">{{
-            getNotificationIcon(notification.type)
+            getTypeIcon(notification.type)
           }}</span>
           <div class="notification-title-group">
             <h2 class="notification-title">{{ notification.title }}</h2>
@@ -278,15 +213,9 @@ onMounted(() => {
         <div class="notification-body">
           <p class="notification-text">{{ notification.content }}</p>
 
-          <!-- 关联信息 -->
-          <div v-if="notification.relatedUserName" class="related-info">
-            <span class="label">相关用户：</span>
-            <span class="value">{{ notification.relatedUserName }}</span>
-          </div>
-
-          <div v-if="notification.orderId" class="related-info">
-            <span class="label">订单号：</span>
-            <span class="value">{{ notification.orderId }}</span>
+          <div v-if="notification.relatedId" class="related-info">
+            <span class="label">关联编号：</span>
+            <span class="value">{{ notification.relatedId }}</span>
           </div>
 
           <p class="notification-time">
@@ -294,20 +223,21 @@ onMounted(() => {
           </p>
         </div>
 
-        <!-- 操作按钮 -->
         <div class="action-buttons">
-          <button @click="navigateToDetail()" class="btn-detail">
+          <button
+            v-if="getDetailLink()"
+            @click="navigateToDetail()"
+            class="btn-detail"
+          >
             {{ getActionButtonText() }}
           </button>
           <button @click="goBack" class="btn-back">返回</button>
         </div>
 
-        <!-- 历史通知列表 -->
+        <!-- 同类通知历史 -->
         <div v-if="notificationsOfType.length > 1" class="notification-history">
           <h3 class="history-title">
-            {{
-              getCategoryLabel(getNotificationCategory(notification.type))
-            }}历史
+            {{ getTypeLabel(notification.type) }}历史
           </h3>
           <div ref="notificationsListRef" class="history-list">
             <div
@@ -354,13 +284,11 @@ onMounted(() => {
     -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
 }
 
-/* ===== 顶部导航 ===== */
 :deep(.page-header) {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-/* ===== 内容区 ===== */
 .loading-state,
 .error-state,
 .not-logged-in,
@@ -381,7 +309,7 @@ onMounted(() => {
   font-size: 16px;
 }
 
-/* ===== 系统通知样式 ===== */
+/* ===== 信用通知居中样式 ===== */
 .system-notification {
   flex: 1;
   display: flex;
@@ -554,7 +482,7 @@ onMounted(() => {
   background: #e0e0e0;
 }
 
-/* ===== 历史通知列表样式 ===== */
+/* ===== 历史通知列表 ===== */
 .notification-history {
   margin-top: 30px;
   background: white;
@@ -657,7 +585,6 @@ onMounted(() => {
   background: rgba(102, 126, 234, 0.5);
 }
 
-/* ===== 响应式设计 ===== */
 @media (max-width: 768px) {
   .normal-notification {
     padding: 16px;

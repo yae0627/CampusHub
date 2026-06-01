@@ -3,7 +3,7 @@ package com.campushub.campusbackend.domain.dispute.event;
 import com.campushub.campusbackend.domain.common.event.DomainEvent;
 
 /**
- * 纠纷创建事件：当用户发起纠纷时发布，用于触发订单状态流转至 IN_DISPUTE。
+ * 纠纷创建事件：当用户发起纠纷时发布，用于触发订单状态流转至 IN_DISPUTE，并通知相关用户
  */
 public class DisputeCreatedEvent extends DomainEvent {
 

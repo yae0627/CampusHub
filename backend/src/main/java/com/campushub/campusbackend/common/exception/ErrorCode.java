@@ -147,6 +147,10 @@ public enum ErrorCode {
     REPORT_REASON_BLANK(40850, "举报原因不能为空"),
     REPORT_REASON_TOO_LONG(40851, "举报原因长度不能超过500字符"),
 
+    // 通知相关错误码
+    NOTIFICATION_NOT_FOUND(40900, "通知不存在"),
+    NOTIFICATION_ACCESS_DENIED(40901, "无权操作该通知"),
+
     // 通用
     VALIDATION_ERROR(40000, "请求参数校验失败"),
     INTERNAL_ERROR(50000, "服务器内部错误");
