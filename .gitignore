@@ -76,7 +76,10 @@ lerna-debug.log*
 .DS_Store
 Thumbs.db
 
+# Local helper scripts
+claude-ds.bat
+
 # Keep placeholder files for empty directories
 !**/.gitkeep
 
-Èí¹¤/
+ï¿½ï¿½ï¿½ï¿½/
