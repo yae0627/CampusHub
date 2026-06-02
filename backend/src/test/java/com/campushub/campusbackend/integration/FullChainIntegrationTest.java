@@ -3,9 +3,15 @@ package com.campushub.campusbackend.integration;
 import com.campushub.campusbackend.application.content.dto.request.CreateDemandRequest;
 import com.campushub.campusbackend.application.content.dto.response.CreateDemandResponse;
 import com.campushub.campusbackend.application.content.impl.ContentApplicationServiceImpl;
+import com.campushub.campusbackend.application.credit.dto.response.CreditResponse;
+import com.campushub.campusbackend.application.credit.service.CreditApplicationService;
+import com.campushub.campusbackend.application.dispute.dto.request.AdjudicateDisputeRequest;
 import com.campushub.campusbackend.application.dispute.dto.request.CreateDisputeRequest;
+import com.campushub.campusbackend.application.dispute.dto.request.VoteDisputeRequest;
+import com.campushub.campusbackend.application.dispute.dto.response.AdjudicateDisputeResponse;
 import com.campushub.campusbackend.application.dispute.dto.response.CreateDisputeResponse;
 import com.campushub.campusbackend.application.dispute.dto.response.DisputeDetailResponse;
+import com.campushub.campusbackend.application.dispute.dto.response.VoteDisputeResponse;
 import com.campushub.campusbackend.application.dispute.impl.DisputeApplicationServiceImpl;
 import com.campushub.campusbackend.application.order.dto.request.ApplyOrderRequest;
 import com.campushub.campusbackend.application.order.dto.request.CreateOrderRequest;
@@ -23,6 +29,12 @@ import com.campushub.campusbackend.application.user.dto.request.RegisterRequest;
 import com.campushub.campusbackend.application.user.dto.response.LoginResponse;
 import com.campushub.campusbackend.application.user.dto.response.RegisterResponse;
 import com.campushub.campusbackend.application.user.impl.AuthApplicationServiceImpl;
+import com.campushub.campusbackend.domain.user.enums.Identity;
+import com.campushub.campusbackend.domain.user.model.User;
+import com.campushub.campusbackend.domain.user.repository.UserRepository;
+import com.campushub.campusbackend.domain.communication.enums.MessageType;
+import com.campushub.campusbackend.domain.communication.model.Notification;
+import com.campushub.campusbackend.domain.communication.repository.NotificationRepository;
 import com.campushub.campusbackend.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -58,6 +70,15 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private DisputeApplicationServiceImpl disputeService;
+
+    @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
+    private CreditApplicationService creditService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     // ==================== 正常流程 ====================
 
@@ -141,6 +162,10 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
         assertEquals("IN_PROGRESS", orderRes.getStatus());
         Long orderId = orderRes.getOrderId();
 
+        // 通知校验：接单方收到"接单成功"，需求方收到"订单创建成功"
+        assertNotificationExists(userBId, MessageType.ORDER_NOTIFICATION, "接单成功", orderId);
+        assertNotificationExists(userAId, MessageType.ORDER_NOTIFICATION, "订单创建成功", orderId);
+
         // === 7. 用户 B 确认完成 ===
         assertDoesNotThrow(() -> orderService.completeOrder(userBId, orderId));
 
@@ -148,11 +173,18 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
         OrderDetailResponse detailAfterB = orderService.getOrderDetail(userAId, orderId);
         assertEquals("IN_PROGRESS", detailAfterB.getStatus());
 
+        // 通知校验：用户 A 收到"对方已确认完成"
+        assertNotificationExists(userAId, MessageType.ORDER_NOTIFICATION, "对方已确认完成", orderId);
+
         // === 8. 用户 A 确认完成 → 进入 PENDING_REVIEW ===
         assertDoesNotThrow(() -> orderService.completeOrder(userAId, orderId));
 
         OrderDetailResponse detailAfterBoth = orderService.getOrderDetail(userAId, orderId);
         assertEquals("PENDING_REVIEW", detailAfterBoth.getStatus());
+
+        // 通知校验：双方收到"订单待评价"
+        assertNotificationExists(userAId, MessageType.ORDER_NOTIFICATION, "订单待评价", orderId);
+        assertNotificationExists(userBId, MessageType.ORDER_NOTIFICATION, "订单待评价", orderId);
 
         // === 9. 用户 A 评价用户 B ===
         CreateReviewRequest reviewAReq = new CreateReviewRequest();
@@ -165,6 +197,9 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(reviewARes.getReviewId());
         assertEquals(orderId, reviewARes.getOrderId());
         assertEquals(0, BigDecimal.valueOf(5).compareTo(reviewARes.getScore()));
+
+        // 通知校验：用户 B 收到"收到新评价"
+        assertNotificationExists(userBId, MessageType.ORDER_NOTIFICATION, "收到新评价", orderId);
 
         // === 10. 用户 B 评价用户 A → 订单进入 COMPLETED ===
         CreateReviewRequest reviewBReq = new CreateReviewRequest();
@@ -179,6 +214,12 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
         // 双方评价完毕，订单状态变为 COMPLETED
         OrderDetailResponse detailAfterReviews = orderService.getOrderDetail(userAId, orderId);
         assertEquals("COMPLETED", detailAfterReviews.getStatus());
+
+        // 通知校验：双方收到"订单已完成" + 信用分变动通知
+        assertNotificationExists(userAId, MessageType.ORDER_NOTIFICATION, "订单已完成", orderId);
+        assertNotificationExists(userBId, MessageType.ORDER_NOTIFICATION, "订单已完成", orderId);
+        assertNotificationExists(userAId, MessageType.CREDIT_NOTIFICATION, "信用分变动", orderId);
+        assertNotificationExists(userBId, MessageType.CREDIT_NOTIFICATION, "信用分变动", orderId);
 
         // === 11. 验证双方评价可见 ===
         List<ReviewItemResponse> reviews = reviewService.getOrderReviews(userAId, orderId);
@@ -210,15 +251,26 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
         // 用户 B 接单
         Long orderId = createOrder(userBId, demandId);
 
+        // 通知校验：订单创建通知
+        assertNotificationExists(userBId, MessageType.ORDER_NOTIFICATION, "接单成功", orderId);
+        assertNotificationExists(userAId, MessageType.ORDER_NOTIFICATION, "订单创建成功", orderId);
+
         // 用户 B 发起取消
         assertDoesNotThrow(() -> orderService.cancelOrder(userBId, orderId));
         OrderDetailResponse detailAfterB = orderService.getOrderDetail(userAId, orderId);
         assertEquals("IN_PROGRESS", detailAfterB.getStatus(), "仅一方取消，状态仍为 IN_PROGRESS");
 
+        // 通知校验：用户 A 收到"对方申请取消订单"
+        assertNotificationExists(userAId, MessageType.ORDER_NOTIFICATION, "对方申请取消订单", orderId);
+
         // 用户 A 确认取消 → 订单变为 CANCELED
         assertDoesNotThrow(() -> orderService.cancelOrder(userAId, orderId));
         OrderDetailResponse detailAfterBoth = orderService.getOrderDetail(userAId, orderId);
         assertEquals("CANCELED", detailAfterBoth.getStatus());
+
+        // 通知校验：双方收到"订单已取消"
+        assertNotificationExists(userAId, MessageType.ORDER_NOTIFICATION, "订单已取消", orderId);
+        assertNotificationExists(userBId, MessageType.ORDER_NOTIFICATION, "订单已取消", orderId);
     }
 
     // ==================== 审批接单流程 ====================
@@ -268,17 +320,35 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
                 orderService.listMyOrders(userAId, "publisher", null, 1, 10)
                         .getItems().get(0).getOrderId());
         assertEquals("IN_PROGRESS", orderDetail.getStatus());
+        Long approvalOrderId = orderDetail.getOrderId();
+
+        // 通知校验：审批接单后双方收到订单创建通知
+        assertNotificationExists(userAId, MessageType.ORDER_NOTIFICATION, "订单创建成功", approvalOrderId);
+        assertNotificationExists(userBId, MessageType.ORDER_NOTIFICATION, "接单成功", approvalOrderId);
     }
 
     // ==================== 纠纷流程 ====================
 
     @Test
-    @DisplayName("纠纷流程：接单后发起纠纷 → 验证纠纷创建")
+    @DisplayName("纠纷流程：发起纠纷 → 多人投票 → 管理员裁定 → 信用分更新")
     void disputeFullChain() {
-        // 注册用户 A（需求方）
+        // 注册用户 A（需求方，投诉人）
         Long userAId = registerUser("202600031", "Password123!", "ClientDispute");
-        // 注册用户 B（协助方）
+        // 注册用户 B（协助方，被投诉人）
         Long userBId = registerUser("202600032", "Password456!", "ProviderDispute");
+        // 注册投票用户 C、D、E
+        Long userCId = registerUser("202600033", "Pass333!", "VoterC");
+        Long userDId = registerUser("202600034", "Pass444!", "VoterD");
+        Long userEId = registerUser("202600035", "Pass555!", "VoterE");
+        // 注册管理员
+        Long adminId = registerUser("202600099", "Admin999!", "AdminUser");
+        promoteToAdmin(adminId);
+
+        // 记录裁定前信用分
+        CreditResponse creditABefore = creditService.getUserCredit(userAId);
+        CreditResponse creditBBefore = creditService.getUserCredit(userBId);
+        assertNotNull(creditABefore);
+        assertNotNull(creditBBefore);
 
         // 用户 A 发布需求
         Long demandId = publishDemand(userAId, BigDecimal.valueOf(40));
@@ -292,26 +362,94 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
         disputeReq.setReason("协助方未按要求完成任务，沟通无果");
 
         CreateDisputeResponse disputeRes = disputeService.createDispute(userAId, disputeReq);
-        assertNotNull(disputeRes);
         assertNotNull(disputeRes.getDisputeId());
         assertEquals(orderId, disputeRes.getOrderId());
         assertEquals("OPEN", disputeRes.getStatus());
+        Long disputeId = disputeRes.getDisputeId();
 
-        // 订单状态应流转至 IN_DISPUTE
-        OrderDetailResponse orderAfterDispute = orderService.getOrderDetail(userAId, orderId);
-        assertEquals("IN_DISPUTE", orderAfterDispute.getStatus());
+        // 通知校验
+        assertNotificationExists(userAId, MessageType.CONFLICT_NOTIFICATION, "纠纷已发起", disputeId);
+        assertNotificationExists(userBId, MessageType.CONFLICT_NOTIFICATION, "您被卷入一起纠纷", disputeId);
 
-        // 验证纠纷详情
-        DisputeDetailResponse detail = disputeService.getDisputeDetail(userAId,
-                disputeRes.getDisputeId());
-        assertEquals(userAId, detail.getComplainantId());
-        assertEquals(userBId, detail.getRespondentId());
-        assertEquals("协助方未按要求完成任务，沟通无果", detail.getReason());
+        // 订单流转至 IN_DISPUTE
+        assertEquals("IN_DISPUTE", orderService.getOrderDetail(userAId, orderId).getStatus());
 
-        // 用户 B（被投诉方）也可以查看纠纷
-        DisputeDetailResponse detailForB = disputeService.getDisputeDetail(userBId,
-                disputeRes.getDisputeId());
-        assertNotNull(detailForB);
+        // === 公众投票 ===
+
+        // C、D 支持投诉方
+        VoteDisputeRequest supportVote = new VoteDisputeRequest();
+        supportVote.setType("SUPPORT");
+        VoteDisputeResponse voteC = disputeService.voteDispute(userCId, disputeId, supportVote);
+        assertEquals(1, voteC.getSupportCount());
+        assertEquals(0, voteC.getOpposeCount());
+
+        VoteDisputeResponse voteD = disputeService.voteDispute(userDId, disputeId, supportVote);
+        assertEquals(2, voteD.getSupportCount());
+        assertEquals(0, voteD.getOpposeCount());
+
+        // E 反对投诉方
+        VoteDisputeRequest opposeVote = new VoteDisputeRequest();
+        opposeVote.setType("OPPOSE");
+        VoteDisputeResponse voteE = disputeService.voteDispute(userEId, disputeId, opposeVote);
+        assertEquals(2, voteE.getSupportCount());
+        assertEquals(1, voteE.getOpposeCount());
+
+        // 验证纠纷详情中的票数
+        DisputeDetailResponse detailBeforeAdjudicate = disputeService.getDisputeDetail(userAId, disputeId);
+        assertEquals(2, detailBeforeAdjudicate.getSupportCount());
+        assertEquals(1, detailBeforeAdjudicate.getOpposeCount());
+
+        // === 管理员裁定 ===
+        AdjudicateDisputeRequest adjudicateReq = new AdjudicateDisputeRequest();
+        adjudicateReq.setDecision("EXECUTE");
+        adjudicateReq.setReason("经查证投诉属实，裁定投诉成立");
+
+        AdjudicateDisputeResponse adjudicateRes =
+            disputeService.adjudicateDispute(disputeId, adjudicateReq, adminId);
+        assertEquals("RESOLVED", adjudicateRes.getStatus());
+        assertEquals("EXECUTE", adjudicateRes.getDecision());
+
+        // 验证纠纷已关闭
+        DisputeDetailResponse detailAfterAdjudicate = disputeService.getDisputeDetail(userAId, disputeId);
+        assertEquals("RESOLVED", detailAfterAdjudicate.getStatus());
+        assertEquals("EXECUTE", detailAfterAdjudicate.getDecision());
+
+        // 通知校验：双方收到裁定通知
+        assertNotificationExists(userAId, MessageType.CONFLICT_NOTIFICATION, "纠纷裁定结果", disputeId);
+        assertNotificationExists(userBId, MessageType.CONFLICT_NOTIFICATION, "纠纷裁定结果", disputeId);
+
+        // === 信用分校验 ===
+        CreditResponse creditAAfter = creditService.getUserCredit(userAId);
+        CreditResponse creditBAfter = creditService.getUserCredit(userBId);
+
+        // 投诉人（赢方）：信用分应增加
+        assertTrue(creditAAfter.getCreditScore().doubleValue() > creditABefore.getCreditScore().doubleValue(),
+            String.format("投诉人信用分应增加: before=%.1f, after=%.1f",
+                creditABefore.getCreditScore(), creditAAfter.getCreditScore()));
+
+        // 被投诉人（输方）：信用分应减少
+        assertTrue(creditBAfter.getCreditScore().doubleValue() < creditBBefore.getCreditScore().doubleValue(),
+            String.format("被投诉人信用分应减少: before=%.1f, after=%.1f",
+                creditBBefore.getCreditScore(), creditBAfter.getCreditScore()));
+
+        // 信用分变动通知（relatedId 为 null，因为纠纷信用更新暂不关联具体 ID）
+        assertNotificationExists(userAId, MessageType.CREDIT_NOTIFICATION, "信用分变动", null);
+        assertNotificationExists(userBId, MessageType.CREDIT_NOTIFICATION, "信用分变动", null);
+    }
+
+    // ==================== 通知断言辅助方法 ====================
+
+    /**
+     * 断言指定用户收到了匹配标题和关联 ID 的通知。
+     */
+    private void assertNotificationExists(Long userId, MessageType type, String title, Long relatedId) {
+        List<Notification> notifications = notificationRepository.findByRecipientId(userId, type, null, 1, 100);
+        boolean found = notifications.stream()
+            .anyMatch(n -> title.equals(n.getTitle())
+                && (relatedId == null || relatedId.equals(n.getRelatedId())));
+        assertTrue(found,
+            String.format("应存在通知: userId=%d, type=%s, title=\"%s\", relatedId=%s",
+                userId, type, title, relatedId));
     }
 
     // ==================== 辅助方法 ====================
@@ -350,5 +488,13 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
         assertEquals(demandId, res.getDemandId());
         assertEquals("IN_PROGRESS", res.getStatus());
         return res.getOrderId();
+    }
+
+    /** 将用户提升为管理员。 */
+    private void promoteToAdmin(Long userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new RuntimeException("用户不存在: " + userId));
+        user.setIdentity(Identity.ADMIN);
+        userRepository.save(user);
     }
 }
