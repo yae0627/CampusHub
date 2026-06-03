@@ -1,0 +1,168 @@
+package com.campushub.campusbackend.application.communication.impl;
+
+import com.campushub.campusbackend.application.communication.dto.response.ConversationResponse;
+import com.campushub.campusbackend.application.communication.dto.response.MessagePageResponse;
+import com.campushub.campusbackend.application.communication.dto.response.MessageResponse;
+import com.campushub.campusbackend.application.communication.service.ConversationApplicationService;
+import com.campushub.campusbackend.application.notification.dto.response.UnreadCountResponse;
+import com.campushub.campusbackend.common.exception.BusinessException;
+import com.campushub.campusbackend.common.exception.ErrorCode;
+import com.campushub.campusbackend.domain.communication.model.Conversation;
+import com.campushub.campusbackend.domain.communication.model.Message;
+import com.campushub.campusbackend.domain.communication.repository.ConversationRepository;
+import com.campushub.campusbackend.domain.communication.repository.MessageRepository;
+import com.campushub.campusbackend.domain.user.model.User;
+import com.campushub.campusbackend.domain.user.repository.UserRepository;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 会话应用服务实现。
+ */
+@Service
+public class ConversationApplicationServiceImpl implements ConversationApplicationService {
+
+    private static final Logger logger = LoggerFactory.getLogger(ConversationApplicationServiceImpl.class);
+
+    private final ConversationRepository conversationRepository;
+    private final MessageRepository messageRepository;
+    private final UserRepository userRepository;
+    private final SimpMessagingTemplate messagingTemplate;
+
+    public ConversationApplicationServiceImpl(ConversationRepository conversationRepository,
+                                               MessageRepository messageRepository,
+                                               UserRepository userRepository,
+                                               SimpMessagingTemplate messagingTemplate) {
+        this.conversationRepository = conversationRepository;
+        this.messageRepository = messageRepository;
+        this.userRepository = userRepository;
+        this.messagingTemplate = messagingTemplate;
+    }
+
+    @Override
+    public List<ConversationResponse> getConversations(Long currentUserId, String keyword) {
+        List<Conversation> conversations = conversationRepository.findByUserId(currentUserId, keyword, 1, 200);
+        if (conversations.isEmpty()) {
+            return List.of();
+        }
+
+        // 批量加载对方用户信息
+        List<Long> participantIds = conversations.stream()
+            .map(c -> c.getOtherParticipantId(currentUserId))
+            .toList();
+        Map<Long, User> userMap = userRepository.findAllByIds(participantIds).stream()
+            .collect(Collectors.toMap(User::getUserId, Function.identity()));
+
+        // 批量加载最后消息内容
+        Map<Long, String> lastMsgMap = conversations.stream()
+            .filter(c -> c.getLastMessageId() != null)
+            .collect(Collectors.toMap(Conversation::getConversationId,
+                c -> messageRepository.findById(c.getLastMessageId())
+                    .map(Message::getContent).orElse("")));
+
+        List<ConversationResponse> responses = new ArrayList<>();
+        for (Conversation c : conversations) {
+            ConversationResponse r = new ConversationResponse();
+            r.setConversationId(c.getConversationId());
+            Long otherId = c.getOtherParticipantId(currentUserId);
+            r.setParticipantId(otherId);
+
+            User other = userMap.get(otherId);
+            if (other != null) {
+                r.setParticipantName(other.getNickname());
+                r.setParticipantAvatar(other.getAvatarUrl());
+            }
+
+            String lastMsg = lastMsgMap.getOrDefault(c.getConversationId(), "");
+            r.setLastMessage(lastMsg);
+            r.setLastMessageTime(c.getLastMessageTime());
+            r.setUnreadCount(messageRepository.countUnreadByConversationIdAndReceiverId(
+                c.getConversationId(), currentUserId));
+
+            responses.add(r);
+        }
+        return responses;
+    }
+
+    @Override
+    public MessagePageResponse getConversationMessages(Long conversationId, Long currentUserId,
+                                                         int pageNum, int pageSize) {
+        if (!conversationRepository.existsById(conversationId)) {
+            throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
+        }
+
+        int safePage = pageNum <= 0 ? 1 : pageNum;
+        int safePageSize = pageSize <= 0 ? 20 : pageSize;
+
+        List<Message> messages = messageRepository.findByConversationId(
+            conversationId, currentUserId, safePage, safePageSize);
+        long total = messageRepository.countByConversationId(conversationId, currentUserId);
+
+        // 批量加载发送者信息
+        List<Long> senderIds = messages.stream().map(Message::getSenderId).distinct().toList();
+        Map<Long, User> userMap = userRepository.findAllByIds(senderIds).stream()
+            .collect(Collectors.toMap(User::getUserId, Function.identity()));
+
+        List<MessageResponse> items = new ArrayList<>();
+        for (Message msg : messages) {
+            items.add(toMessageResponse(msg, userMap));
+        }
+
+        MessagePageResponse response = new MessagePageResponse();
+        response.setItems(items);
+        response.setTotal(total);
+        response.setPageNum(safePage);
+        response.setPageSize(safePageSize);
+        return response;
+    }
+
+    @Override
+    @Transactional
+    public void markConversationRead(Long conversationId, Long currentUserId) {
+        if (!conversationRepository.existsById(conversationId)) {
+            throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
+        }
+        int count = messageRepository.markAllReadInConversation(conversationId, currentUserId);
+        logger.info("会话消息已全部标读: conversationId={}, userId={}, count={}",
+            conversationId, currentUserId, count);
+
+        pushUnreadCount(currentUserId);
+    }
+
+    private void pushUnreadCount(Long userId) {
+        try {
+            int unread = messageRepository.countUnreadByReceiverId(userId);
+            messagingTemplate.convertAndSendToUser(
+                userId.toString(), "/queue/unread-count",
+                new UnreadCountResponse(unread));
+        } catch (Exception e) {
+            logger.warn("推送未读数失败: userId={}", userId, e);
+        }
+    }
+
+    private MessageResponse toMessageResponse(Message msg, Map<Long, User> userMap) {
+        MessageResponse r = new MessageResponse();
+        r.setMessageId(msg.getMessageId());
+        r.setSenderId(msg.getSenderId());
+        r.setContent(msg.getContent());
+        r.setType(msg.getType().name());
+        r.setIsRead(msg.getIsRead());
+        r.setSendTime(msg.getSendTime());
+        r.setIsRecalled(msg.getIsRecalled());
+
+        User sender = userMap.get(msg.getSenderId());
+        if (sender != null) {
+            r.setSenderName(sender.getNickname());
+            r.setSenderAvatar(sender.getAvatarUrl());
+        }
+        return r;
+    }
+}

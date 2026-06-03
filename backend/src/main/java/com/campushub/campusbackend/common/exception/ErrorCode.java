@@ -151,6 +151,18 @@ public enum ErrorCode {
     NOTIFICATION_NOT_FOUND(40900, "通知不存在"),
     NOTIFICATION_ACCESS_DENIED(40901, "无权操作该通知"),
 
+    // 消息相关错误码
+    MESSAGE_NOT_FOUND(41000, "消息不存在"),
+    MESSAGE_ACCESS_DENIED(41001, "无权操作该消息"),
+    MESSAGE_RECALL_TIMEOUT(41002, "超过撤回时限（2分钟）"),
+    MESSAGE_RECALL_NOT_SENDER(41003, "只有发送者才能撤回消息"),
+    MESSAGE_ALREADY_RECALLED(41004, "消息已被撤回"),
+    MESSAGE_SELF_NOT_ALLOWED(41005, "不能给自己发送消息"),
+
+    // 会话相关错误码
+    CONVERSATION_NOT_FOUND(41010, "会话不存在"),
+    CONVERSATION_ACCESS_DENIED(41011, "无权操作该会话"),
+
     // 通用
     VALIDATION_ERROR(40000, "请求参数校验失败"),
     INTERNAL_ERROR(50000, "服务器内部错误");
