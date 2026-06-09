@@ -6,6 +6,10 @@ import com.campushub.campusbackend.application.user.dto.request.UpdateUserProfil
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserAvatarResponse;
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserProfileResponse;
 import com.campushub.campusbackend.application.user.dto.response.UserProfileResponse;
+import com.campushub.campusbackend.application.user.dto.response.UserSearchResponse;
+
+import java.util.List;
+import java.util.stream.Collectors;
 import com.campushub.campusbackend.application.user.service.UserApplicationService;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
@@ -165,6 +169,31 @@ public class UserApplicationServiceImpl implements UserApplicationService {
         }
         String trimmed = text.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    @Override
+    public List<UserSearchResponse> searchUsers(Long currentUserId, String keyword) {
+        requireUser(currentUserId);
+        String kw = trimToNull(keyword);
+        if (kw == null || kw.isEmpty()) {
+            return List.of();
+        }
+
+        List<User> users = userRepository.findUsers(kw, null, 1, 100);
+        return users.stream()
+            .filter(u -> !u.getUserId().equals(currentUserId))
+            .map(this::toSearchResponse)
+            .collect(Collectors.toList());
+    }
+
+    private UserSearchResponse toSearchResponse(User user) {
+        UserSearchResponse response = new UserSearchResponse();
+        response.setUserId(user.getUserId() == null ? null : String.valueOf(user.getUserId()));
+        response.setStudentId(user.getStudentId());
+        response.setNickname(user.getNickname());
+        response.setCampus(user.getCampus() == null ? null : user.getCampus().name());
+        response.setAvatarUrl(user.getAvatarUrl());
+        return response;
     }
 
     private UserProfileResponse toProfileResponse(User user) {

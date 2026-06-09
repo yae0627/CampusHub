@@ -13,6 +13,40 @@ function withAuth(request) {
 }
 
 export const userHandlers = [
+  // ── 搜索用户（按昵称/学号）──
+  http.get("/api/users/search", ({ request }) => {
+    const auth = withAuth(request);
+    if (!auth.ok) return auth.res;
+
+    const url = new URL(request.url);
+    const keyword = (url.searchParams.get("keyword") || "").toLowerCase().trim();
+    if (!keyword) {
+      return new Response(
+        JSON.stringify({ data: [] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+
+    const results = store.users
+      .filter((u) =>
+        u.userId !== auth.user.userId &&
+        (u.nickname.toLowerCase().includes(keyword) ||
+         u.studentId.toLowerCase().includes(keyword))
+      )
+      .map((u) => ({
+        userId: u.userId,
+        studentId: u.studentId,
+        nickname: u.nickname,
+        campus: u.campus,
+        avatarUrl: u.avatarUrl,
+      }));
+
+    return new Response(
+      JSON.stringify({ data: results }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }),
+
   // ── 获取当前用户信息 ──
   http.get("/api/users/me", ({ request }) => {
     const auth = withAuth(request);
@@ -24,10 +58,10 @@ export const userHandlers = [
           userId: u.userId,
           studentId: u.studentId,
           nickname: u.nickname,
+          identity: u.isAdmin ? "ADMIN" : "STUDENT",
           campus: u.campus,
           email: u.email,
           avatarUrl: u.avatarUrl,
-          role: u.isAdmin ? "ADMIN" : "USER",
           isAdmin: u.isAdmin || false,
         },
       }),
@@ -166,6 +200,50 @@ export const userHandlers = [
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
+  }),
+
+  // ── 获取用户发布的需求列表 ──
+  http.get("/api/users/:userId/demands", ({ request, params }) => {
+    const auth = withAuth(request);
+    if (!auth.ok) return auth.res;
+
+    const userId =
+      params.userId === "current" || params.userId === "me"
+        ? auth.user.userId
+        : params.userId;
+
+    const items = store.demands
+      .filter((d) => d.authorId === userId)
+      .sort((a, b) => b.contentId.localeCompare(a.contentId));
+
+    return new Response(
+      JSON.stringify({
+        data: { items, total: items.length, page: 1, pageSize: 100 },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }),
+
+  // ── 获取用户发布的资讯列表 ──
+  http.get("/api/users/:userId/information", ({ request, params }) => {
+    const auth = withAuth(request);
+    if (!auth.ok) return auth.res;
+
+    const userId =
+      params.userId === "current" || params.userId === "me"
+        ? auth.user.userId
+        : params.userId;
+
+    const items = store.informations
+      .filter((i) => i.authorId === userId)
+      .sort((a, b) => b.contentId.localeCompare(a.contentId));
+
+    return new Response(
+      JSON.stringify({
+        data: { items, total: items.length, page: 1, pageSize: 100 },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
   }),
 
   // ── 获取用户收藏列表 ──

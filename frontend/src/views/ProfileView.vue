@@ -19,6 +19,15 @@ import { useProfile } from "../composables/useProfile";
 import { useAuth } from "../composables/useAuth";
 import { toChineseCampus } from "../utils/campusConverter";
 import { toChineseIdentity } from "../utils/identityConverter";
+import {
+  BalanceTwo,
+  Message,
+  DocumentFolder,
+  Star,
+  Level,
+  Config,
+} from "@icon-park/vue-next";
+import BackFloating from "../components/BackFloating.vue";
 import ArrowButton from "@/components/ArrowButton.vue";
 import AvatarSelector from "@/components/AvatarSelector.vue";
 
@@ -61,11 +70,11 @@ const passwordForm = reactive({
 });
 
 const navigationItems = [
-  { label: "我的目录", route: "/directory" },
-  { label: "我的收藏", route: "/favorites" },
-  { label: "消息中心", route: "/messages" },
-  { label: "信用中心", route: "/credit" },
-  { label: "纠纷中心", route: "/disputes" },
+  { label: "我的目录", route: "/directory?from=profile", icon: DocumentFolder },
+  { label: "我的收藏", route: "/favorites?from=profile", icon: Star },
+  { label: "消息中心", route: "/messages?from=profile", icon: Message },
+  { label: "信用中心", route: "/credit?from=profile", icon: Level },
+  { label: "纠纷中心", route: "/disputes?from=profile", icon: BalanceTwo },
 ];
 
 const expandedAction = ref(null);
@@ -83,7 +92,9 @@ const avatarLetter = computed(() =>
   (user.nickname?.trim()?.slice(0, 1) || "U").toUpperCase(),
 );
 
-const isAdmin = computed(() => user.identity === "管理员");
+const isAdmin = ref(false);
+
+// 在 fetchMe 中使用 isAdmin 字段
 
 function navigateTo(route) {
   router.push(route);
@@ -217,6 +228,7 @@ async function fetchMe() {
     const data = response.data;
     user.nickname = data.nickname || "校园用户";
     user.identity = toChineseIdentity(data.identity) || "普通用户";
+    isAdmin.value = data.isAdmin === true;
     user.campus = toChineseCampus(data.campus) || "未设置";
     user.email = data.email || "未设置邮箱";
     user.avatarUrl = data.avatarUrl || "";
@@ -236,6 +248,7 @@ onMounted(() => {
 
 <template>
   <main class="profile-page">
+    <BackFloating to="/home" />
     <!-- 未登录提示 -->
     <section v-if="notLoggedIn" class="glass-card error-state">
       <div class="error-message">
@@ -290,7 +303,8 @@ onMounted(() => {
           type="button"
           @click="navigateTo(item.route)"
         >
-          {{ item.label }}
+          <component :is="item.icon" size="32" fill="currentColor" />
+          <span>{{ item.label }}</span>
         </button>
         <button
           v-if="isAdmin"
@@ -298,7 +312,8 @@ onMounted(() => {
           type="button"
           @click="navigateTo('/admin')"
         >
-          ⚙️ 管理中心
+          <Config size="32" fill="currentColor" />
+          <span>管理中心</span>
         </button>
       </section>
 
@@ -729,12 +744,16 @@ hr {
 }
 
 .nav-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   border: 1px solid var(--line-default);
   background: var(--bg-card);
-  border-radius: 999px;
-  padding: 10px 16px;
-  min-height: 44px;
-  font-size: 0.95rem;
+  border-radius: 16px;
+  padding: 16px 24px;
+  min-width: 90px;
+  font-size: 0.88rem;
   color: var(--color-heading);
   font-weight: 600;
   cursor: pointer;
@@ -742,7 +761,6 @@ hr {
     transform 0.2s ease,
     box-shadow 0.2s ease,
     background-color 0.2s ease;
-  text-align: center;
 }
 
 .nav-item:hover {

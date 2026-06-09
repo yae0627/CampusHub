@@ -132,9 +132,18 @@ public class NotificationEventServiceImpl implements NotificationEventService {
     @Override
     @Transactional
     public void notifyCreditLevelChanged(Long userId, CreditLevel oldLevel, CreditLevel newLevel) {
+        String content;
+
+        //等级降低为LOW时，额外发送账户受限内容
+        if(newLevel == CreditLevel.LOW){
+            content = String.format("您的信用等级已降低为 %s，账户已受限，请尽快提升信用等级以恢复账户正常使用", newLevel);
+        }else{
+            content = String.format("您的信用等级已从 %s 变更为 %s", oldLevel, newLevel);
+        }
+
         saveNotification(userId, MessageType.CREDIT_NOTIFICATION,
             "信用等级变更",
-            String.format("您的信用等级已从 %s 变更为 %s", oldLevel, newLevel),
+            content,
             null);
 
         logger.info("信用等级变更通知已发送: userId={}, {} -> {}", userId, oldLevel, newLevel);

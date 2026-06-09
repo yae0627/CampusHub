@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
+import BackFloating from "../components/BackFloating.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { useAuth } from "../composables/useAuth";
 import messageApi from "../services/messageApi";
@@ -18,17 +19,21 @@ const error = ref(null);
 const notificationsListRef = ref(null);
 
 // ===== 计算属性 =====
-const notificationId = computed(() => route.params.id);
+const NOTIF_TYPES = ["ORDER_NOTIFICATION", "CREDIT_NOTIFICATION", "CONFLICT_NOTIFICATION", "SYSTEM_NOTIFICATION"];
+const idParam = computed(() => route.params.id);
+const isTypeView = computed(() => NOTIF_TYPES.includes(idParam.value));
 
-// 同类型的通知列表（按时间倒序）
-const notificationsOfType = computed(() => {
-  if (!notification.value || !allNotifications.value.length) return [];
+// 按类型筛选的通知列表（时间倒序）
+const filteredNotifications = computed(() => {
+  if (!allNotifications.value.length) return [];
+  const targetType = isTypeView.value
+    ? idParam.value
+    : (notification.value?.type || "");
   return allNotifications.value
-    .filter((n) => n.type === notification.value.type)
+    .filter((n) => n.type === targetType)
     .sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate));
 });
 
-// 后端 MessageType 枚举 → 前端展示
 function getTypeLabel(type) {
   const labels = {
     ORDER_NOTIFICATION: "订单通知",
@@ -82,7 +87,7 @@ function getActionButtonText() {
 
 // ===== 方法 =====
 async function fetchNotification() {
-  if (!isLoggedIn.value || !notificationId.value) return;
+  if (!isLoggedIn.value || !idParam.value) return;
 
   try {
     loading.value = true;
@@ -90,17 +95,20 @@ async function fetchNotification() {
     const allNotifs = response.data || [];
     allNotifications.value = allNotifs;
 
-    const found = allNotifs.find(
-      (n) => String(n.notificationId) === String(notificationId.value),
-    );
-
-    if (found) {
-      notification.value = found;
-      if (!found.isRead) {
-        await messageApi.markNotificationAsRead(notificationId.value);
-      }
+    if (isTypeView.value) {
+      notification.value = null;
     } else {
-      error.value = "通知不存在";
+      const found = allNotifs.find(
+        (n) => String(n.notificationId) === String(idParam.value),
+      );
+      if (found) {
+        notification.value = found;
+        if (!found.isRead) {
+          await messageApi.markNotificationAsRead(idParam.value);
+        }
+      } else {
+        notification.value = null;
+      }
     }
   } catch (err) {
     error.value = err.message || "加载通知失败";
@@ -144,11 +152,10 @@ onMounted(() => {
 
 <template>
   <div class="notification-detail-container">
+    <BackFloating to="/messages" />
     <PageHeader
       title="通知详情"
       :showSearch="false"
-      :showBackButton="true"
-      @back="goBack"
     />
 
     <!-- 加载状态 -->
@@ -159,7 +166,6 @@ onMounted(() => {
     <!-- 错误状态 -->
     <div v-else-if="error" class="error-state">
       <p>{{ error }}</p>
-      <button @click="goBack" class="btn-back">返回</button>
     </div>
 
     <!-- 未登录状态 -->
@@ -190,7 +196,6 @@ onMounted(() => {
           >
             {{ getActionButtonText() }}
           </button>
-          <button @click="goBack" class="btn-back">返回</button>
         </div>
       </div>
     </div>
@@ -231,17 +236,16 @@ onMounted(() => {
           >
             {{ getActionButtonText() }}
           </button>
-          <button @click="goBack" class="btn-back">返回</button>
         </div>
 
         <!-- 同类通知历史 -->
-        <div v-if="notificationsOfType.length > 1" class="notification-history">
+        <div v-if="filteredNotifications.length > 1" class="notification-history">
           <h3 class="history-title">
             {{ getTypeLabel(notification.type) }}历史
           </h3>
           <div ref="notificationsListRef" class="history-list">
             <div
-              v-for="notif in notificationsOfType"
+              v-for="notif in filteredNotifications"
               :key="notif.notificationId"
               class="history-item"
               :class="{
@@ -266,9 +270,36 @@ onMounted(() => {
       </div>
     </div>
 
+    <!-- 类型列表视图 -->
+    <div v-else-if="isTypeView" class="notification-content">
+      <div class="normal-notification">
+        <div class="notification-header">
+          <span class="notification-icon">{{ getTypeIcon(idParam) }}</span>
+          <div class="notification-title-group">
+            <h2 class="notification-title">{{ getTypeLabel(idParam) }}</h2>
+          </div>
+        </div>
+        <div v-if="filteredNotifications.length > 0" class="type-list">
+          <div
+            v-for="notif in filteredNotifications"
+            :key="notif.notificationId"
+            class="type-item"
+            :class="{ 'is-unread': !notif.isRead }"
+          >
+            <div class="type-item-header">
+              <span class="type-item-title">{{ notif.title }}</span>
+              <span class="type-item-time">{{ new Date(notif.createdDate).toLocaleString("zh-CN") }}</span>
+            </div>
+            <p class="type-item-content">{{ notif.content }}</p>
+          </div>
+        </div>
+        <p v-else class="empty-tip">暂无相关通知</p>
+      </div>
+    </div>
+
     <!-- 空状态 -->
     <div v-else class="empty-state">
-      <p>通知不存在</p>
+      <p>暂无相关通知</p>
       <button @click="goBack" class="btn-back">返回</button>
     </div>
   </div>
@@ -583,6 +614,57 @@ onMounted(() => {
 
 .history-list::-webkit-scrollbar-thumb:hover {
   background: rgba(102, 126, 234, 0.5);
+}
+
+/* 类型列表 */
+.type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.type-item {
+  padding: 16px;
+  background: var(--bg-soft);
+  border-radius: 10px;
+}
+
+.type-item.is-unread {
+  border-left: 3px solid var(--color-primary);
+}
+
+.type-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.type-item-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+
+.type-item-time {
+  font-size: 0.8rem;
+  color: var(--color-text-soft);
+  flex-shrink: 0;
+}
+
+.type-item-content {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.empty-tip {
+  text-align: center;
+  color: var(--color-text-soft);
+  padding: 24px 0;
+  margin: 0;
 }
 
 @media (max-width: 768px) {

@@ -7,7 +7,9 @@
 -->
 
 <script setup>
+import BackFloating from "../components/BackFloating.vue";
 import { usePublish } from "../composables/usePublish";
+import { getCampusOptions } from "../utils/campusConverter";
 
 const {
   publishType,
@@ -15,6 +17,7 @@ const {
   content,
   reward,
   location,
+  deadline,
   selectedCampus,
   selectedTags,
   needApproval,
@@ -26,12 +29,12 @@ const {
   submit,
 } = usePublish();
 
-// ===== 选项配置 =====
-const campusOptions = ["鼓楼校区", "仙林校区", "浦口校区", "苏州校区"];
+const campusOptions = getCampusOptions();
 </script>
 
 <template>
   <main class="design-page">
+    <BackFloating to="/home" />
     <section class="design-shell">
       <section class="glass-card">
         <h1 class="design-title">
@@ -135,6 +138,17 @@ const campusOptions = ["鼓楼校区", "仙林校区", "浦口校区", "苏州�
                 class="input-line"
                 type="text"
                 placeholder="例如：鼓楼校区南园2舍"
+                :disabled="loading"
+              />
+            </div>
+
+            <div class="form-item">
+              <label class="form-label">截止日期</label>
+              <input
+                v-model="deadline"
+                class="input-line"
+                type="date"
+                :min="new Date().toISOString().split('T')[0]"
                 :disabled="loading"
               />
             </div>

@@ -1,7 +1,22 @@
 package com.campushub.campusbackend.integration;
 
 import com.campushub.campusbackend.application.content.dto.request.CreateDemandRequest;
+import com.campushub.campusbackend.application.comment.dto.request.CreateCommentRequest;
+import com.campushub.campusbackend.application.comment.dto.response.CommentPageResponse;
+import com.campushub.campusbackend.application.comment.dto.response.CreateCommentResponse;
+import com.campushub.campusbackend.application.comment.impl.CommentApplicationServiceImpl;
+import com.campushub.campusbackend.application.communication.dto.request.SendMessageRequest;
+import com.campushub.campusbackend.application.communication.dto.response.ConversationResponse;
+import com.campushub.campusbackend.application.communication.dto.response.MessagePageResponse;
+import com.campushub.campusbackend.application.communication.dto.response.MessageResponse;
+import com.campushub.campusbackend.application.communication.impl.ConversationApplicationServiceImpl;
+import com.campushub.campusbackend.application.communication.impl.MessageApplicationServiceImpl;
+import com.campushub.campusbackend.application.content.dto.request.CreateInformationRequest;
 import com.campushub.campusbackend.application.content.dto.response.CreateDemandResponse;
+import com.campushub.campusbackend.application.content.dto.response.CreateInformationResponse;
+import com.campushub.campusbackend.application.content.dto.response.FavoriteResponse;
+import com.campushub.campusbackend.application.content.dto.response.InformationDetailResponse;
+import com.campushub.campusbackend.application.content.dto.response.LikeResponse;
 import com.campushub.campusbackend.application.content.impl.ContentApplicationServiceImpl;
 import com.campushub.campusbackend.application.credit.dto.response.CreditResponse;
 import com.campushub.campusbackend.application.credit.service.CreditApplicationService;
@@ -79,6 +94,15 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private CommentApplicationServiceImpl commentService;
+
+    @Autowired
+    private MessageApplicationServiceImpl messageService;
+
+    @Autowired
+    private ConversationApplicationServiceImpl conversationService;
 
     // ==================== 正常流程 ====================
 
@@ -435,6 +459,193 @@ class FullChainIntegrationTest extends AbstractIntegrationTest {
         // 信用分变动通知（relatedId 为 null，因为纠纷信用更新暂不关联具体 ID）
         assertNotificationExists(userAId, MessageType.CREDIT_NOTIFICATION, "信用分变动", null);
         assertNotificationExists(userBId, MessageType.CREDIT_NOTIFICATION, "信用分变动", null);
+    }
+
+    // ==================== 资讯流程 ====================
+
+    @Test
+    @DisplayName("资讯流程：发布 → 点赞 → 评论内容 → 回复评论 → 收藏 → 验证")
+    void informationFullChain() {
+        // 注册用户 A（资讯发布者）
+        Long userAId = registerUser("202600041", "Password123!", "InfoAuthor");
+        // 注册用户 B（资讯读者）
+        Long userBId = registerUser("202600042", "Password456!", "InfoReader");
+
+        // === 1. 用户 A 发布资讯 ===
+        CreateInformationRequest infoReq = new CreateInformationRequest();
+        infoReq.setTitle("校园文化节活动通知");
+        infoReq.setDescription("本学期校园文化节将于下周五举行，届时将有社团展演、美食摊位等活动，欢迎全校师生参加。");
+        infoReq.setTags(List.of("LEARNING_MATERIAL", "CAMPUS_NEWS"));
+
+        CreateInformationResponse infoRes = contentService.publishInformation(userAId, infoReq);
+        assertNotNull(infoRes);
+        assertNotNull(infoRes.getContentId());
+        assertEquals("校园文化节活动通知", infoRes.getTitle());
+        assertEquals(userAId, infoRes.getAuthorId());
+        Long infoId = infoRes.getContentId();
+
+        // === 2. 用户 B 点赞资讯 ===
+        LikeResponse likeRes = contentService.likeInformation(userBId, infoId);
+        assertNotNull(likeRes);
+        assertEquals(infoId, likeRes.getContentId());
+        assertEquals(1L, likeRes.getLikeCount());
+
+        // === 3. 用户 B 评论资讯（顶级评论，对内容本身评论） ===
+        CreateCommentRequest commentOnContentReq = new CreateCommentRequest();
+        commentOnContentReq.setTargetId(infoId);
+        commentOnContentReq.setTargetType("CONTENT");
+        commentOnContentReq.setText("活动很有意义，一定参加！");
+
+        CreateCommentResponse commentOnContentRes = commentService.createComment(userBId, commentOnContentReq);
+        assertNotNull(commentOnContentRes);
+        assertNotNull(commentOnContentRes.getCommentId());
+        assertEquals(infoId, commentOnContentRes.getTargetId());
+        assertEquals("CONTENT", commentOnContentRes.getTargetType());
+        assertEquals(userBId, commentOnContentRes.getAuthorId());
+        Long topCommentId = commentOnContentRes.getCommentId();
+
+        // === 4. 用户 A 回复用户 B 的评论（对评论进行评论） ===
+        CreateCommentRequest replyReq = new CreateCommentRequest();
+        replyReq.setTargetId(infoId);
+        replyReq.setTargetType("CONTENT");
+        replyReq.setParentCommentId(topCommentId);
+        replyReq.setText("欢迎参加！记得提前在系统报名哦。");
+
+        CreateCommentResponse replyRes = commentService.createComment(userAId, replyReq);
+        assertNotNull(replyRes);
+        assertNotNull(replyRes.getCommentId());
+        assertEquals(userAId, replyRes.getAuthorId());
+
+        // === 5. 用户 B 收藏资讯 ===
+        FavoriteResponse favRes = contentService.addFavorite(userBId, infoId);
+        assertNotNull(favRes);
+        assertEquals(infoId, favRes.getContentId());
+        assertNotNull(favRes.getFavoriteId());
+
+        // === 6. 验证数据库中各计数正确（绕过 JPA 一级缓存） ===
+        assertEquals(1L, jdbcTemplate.queryForObject(
+                "SELECT like_count FROM contents WHERE content_id = ?", Long.class, infoId));
+        // comment_count 仅统计顶级评论数量（回复不计入）
+        assertEquals(1L, jdbcTemplate.queryForObject(
+                "SELECT comment_count FROM contents WHERE content_id = ?", Long.class, infoId));
+        assertEquals(1L, jdbcTemplate.queryForObject(
+                "SELECT favorite_count FROM contents WHERE content_id = ?", Long.class, infoId));
+
+        // 验证用户 B 视角的详情状态
+        InformationDetailResponse detailB = contentService.getInformationDetail(infoId, userBId);
+        assertNotNull(detailB);
+        assertEquals(infoId, detailB.getContentId());
+        assertEquals("校园文化节活动通知", detailB.getTitle());
+        assertTrue(detailB.getLiked(), "用户 B 已点赞");
+        assertTrue(detailB.getFavorited(), "用户 B 已收藏");
+
+        // === 7. 验证用户 A 视角（未点赞 + 未收藏） ===
+        InformationDetailResponse detailA = contentService.getInformationDetail(infoId, userAId);
+        assertNotNull(detailA);
+        assertFalse(detailA.getLiked(), "用户 A 未点赞");
+        assertFalse(detailA.getFavorited(), "用户 A 未收藏");
+
+        // === 8. 验证顶级评论列表 ===
+        CommentPageResponse topComments = commentService.listComments(infoId, "CONTENT", 1, 10);
+        assertNotNull(topComments);
+        assertEquals(1, topComments.getItems().size());
+        assertEquals(1, topComments.getTotal());
+        assertEquals("活动很有意义，一定参加！", topComments.getItems().get(0).getText());
+        assertEquals(1L, topComments.getItems().get(0).getReplyCount());
+
+        // === 9. 验证评论回复列表 ===
+        CommentPageResponse replies = commentService.listReplies(topCommentId, 1, 10);
+        assertNotNull(replies);
+        assertEquals(1, replies.getItems().size());
+        assertEquals(1, replies.getTotal());
+        assertEquals("欢迎参加！记得提前在系统报名哦。", replies.getItems().get(0).getText());
+    }
+
+    // ==================== 会话流程 ====================
+
+    @Test
+    @DisplayName("会话流程：双用户互发消息 → 删除消息 → 撤回消息 → 验证")
+    void conversationFullChain() {
+        // 注册用户 A
+        Long userAId = registerUser("202600051", "Password123!", "ChatUserA");
+        // 注册用户 B
+        Long userBId = registerUser("202600052", "Password456!", "ChatUserB");
+
+        // === 1. 用户 A 发送消息给 B ===
+        SendMessageRequest msgReq1 = new SendMessageRequest();
+        msgReq1.setParticipantId(userBId);
+        msgReq1.setContent("你好，请问明天的活动是几点开始？");
+
+        MessageResponse msgRes1 = messageService.sendMessage(userAId, msgReq1);
+        assertNotNull(msgRes1);
+        assertNotNull(msgRes1.getMessageId());
+        assertNotNull(msgRes1.getConversationId());
+        assertEquals(userAId, msgRes1.getSenderId());
+        Long conversationId = msgRes1.getConversationId();
+        Long msgId1 = msgRes1.getMessageId();
+
+        // === 2. 用户 B 回复消息给 A ===
+        SendMessageRequest msgReq2 = new SendMessageRequest();
+        msgReq2.setParticipantId(userAId);
+        msgReq2.setContent("下午3点，在图书馆一楼。");
+
+        MessageResponse msgRes2 = messageService.sendMessage(userBId, msgReq2);
+        assertNotNull(msgRes2);
+        assertNotNull(msgRes2.getMessageId());
+        assertEquals(conversationId, msgRes2.getConversationId(), "应使用同一个会话");
+        assertEquals(userBId, msgRes2.getSenderId());
+        Long msgId2 = msgRes2.getMessageId();
+
+        // === 3. 验证会话列表（A 视角） ===
+        List<ConversationResponse> convsA = conversationService.getConversations(userAId, null);
+        assertNotNull(convsA);
+        assertEquals(1, convsA.size());
+        ConversationResponse convA = convsA.get(0);
+        assertEquals(conversationId, convA.getConversationId());
+        assertEquals(userBId, convA.getParticipantId());
+        assertEquals("ChatUserB", convA.getParticipantName());
+
+        // === 4. 验证会话列表（B 视角） ===
+        List<ConversationResponse> convsB = conversationService.getConversations(userBId, null);
+        assertEquals(1, convsB.size());
+        assertEquals(userAId, convsB.get(0).getParticipantId());
+        assertEquals("ChatUserA", convsB.get(0).getParticipantName());
+
+        // === 5. 验证双方都能看到 2 条消息 ===
+        MessagePageResponse msgsA = conversationService.getConversationMessages(conversationId, userAId, 1, 20);
+        assertEquals(2, msgsA.getTotal());
+        assertEquals(2, msgsA.getItems().size());
+
+        MessagePageResponse msgsB = conversationService.getConversationMessages(conversationId, userBId, 1, 20);
+        assertEquals(2, msgsB.getTotal());
+
+        // === 6. 用户 B 删除 A 的第一条消息（接收者侧软删除） ===
+        messageService.deleteMessage(msgId1, userBId);
+
+        // B 视角：看不到 A 的消息了
+        MessagePageResponse msgsBAfterDelete = conversationService.getConversationMessages(conversationId, userBId, 1, 20);
+        assertEquals(1, msgsBAfterDelete.getTotal(), "B 应只能看到自己的消息");
+        assertEquals(msgId2, msgsBAfterDelete.getItems().get(0).getMessageId());
+
+        // A 视角：仍然能看到自己发的消息
+        MessagePageResponse msgsAAfterDelete = conversationService.getConversationMessages(conversationId, userAId, 1, 20);
+        assertEquals(2, msgsAAfterDelete.getTotal(), "A 应仍能看到 2 条消息");
+
+        // === 7. 用户 B 撤回自己的消息 ===
+        messageService.recallMessage(msgId2, userBId);
+
+        // A 视角：B 的消息应标记为已撤回
+        MessagePageResponse msgsAAfterRecall = conversationService.getConversationMessages(conversationId, userAId, 1, 20);
+        assertEquals(2, msgsAAfterRecall.getTotal());
+        boolean hasRecalled = msgsAAfterRecall.getItems().stream()
+                .anyMatch(m -> m.getMessageId().equals(msgId2) && m.getIsRecalled());
+        assertTrue(hasRecalled, "B 的消息应标记为已撤回");
+
+        // B 视角：之前已删除 A 的消息，此时只能看到自己已撤回的消息
+        MessagePageResponse msgsBAfterRecall = conversationService.getConversationMessages(conversationId, userBId, 1, 20);
+        assertEquals(1, msgsBAfterRecall.getTotal());
+        assertEquals(msgId2, msgsBAfterRecall.getItems().get(0).getMessageId());
+        assertTrue(msgsBAfterRecall.getItems().get(0).getIsRecalled(), "B 自己的消息也是已撤回状态");
     }
 
     // ==================== 通知断言辅助方法 ====================

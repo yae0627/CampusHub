@@ -8,6 +8,8 @@
 <script setup>
 import { ref, computed } from "vue";
 import { useRoute } from "vue-router";
+import { Config, Peoples, BalanceTwo } from "@icon-park/vue-next";
+import BackFloating from "../components/BackFloating.vue";
 import UserManagementView from "./UserManagementView.vue";
 import DisputeManagementView from "./DisputeManagementView.vue";
 
@@ -31,11 +33,12 @@ const tabTitle = computed(() => {
 
 <template>
   <main class="design-page">
+    <BackFloating to="/profile" />
     <section class="design-shell">
       <!-- 管理导航栏 -->
       <nav class="admin-navbar">
         <div class="navbar-brand">
-          <span class="brand-icon">⚙️</span>
+          <Config class="brand-icon" size="28" fill="currentColor" />
           <h1 class="brand-title">管理中心</h1>
         </div>
 
@@ -44,14 +47,14 @@ const tabTitle = computed(() => {
             :class="['nav-tab', { active: activeTab === 'users' }]"
             @click="switchTab('users')"
           >
-            <span class="tab-icon">👥</span>
+            <Peoples class="tab-icon" size="18" fill="currentColor" />
             用户管理
           </button>
           <button
             :class="['nav-tab', { active: activeTab === 'disputes' }]"
             @click="switchTab('disputes')"
           >
-            <span class="tab-icon">⚖️</span>
+            <BalanceTwo class="tab-icon" size="18" fill="currentColor" />
             投诉/举报管理
           </button>
         </div>
@@ -110,7 +113,13 @@ const tabTitle = computed(() => {
 }
 
 .brand-icon {
-  font-size: 2rem;
+  flex-shrink: 0;
+  transform: translateY(2.5px);
+}
+
+.tab-icon {
+  flex-shrink: 0;
+  transform: translateY(2.5px);
 }
 
 .brand-title {

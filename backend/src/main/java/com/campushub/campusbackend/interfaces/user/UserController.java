@@ -8,6 +8,7 @@ import com.campushub.campusbackend.application.user.dto.request.UpdateUserProfil
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserAvatarResponse;
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserProfileResponse;
 import com.campushub.campusbackend.application.user.dto.response.UserProfileResponse;
+import com.campushub.campusbackend.application.user.dto.response.UserSearchResponse;
 import com.campushub.campusbackend.application.user.service.UserApplicationService;
 import com.campushub.campusbackend.domain.user.service.TokenService;
 import com.campushub.campusbackend.interfaces.common.ApiResponse;
@@ -19,7 +20,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 用户资料接口。
@@ -35,6 +39,16 @@ public class UserController {
         this.userApplicationService = userApplicationService;
         this.authContextService = authContextService;
         this.tokenService = tokenService;
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<List<UserSearchResponse>>> searchUsers(
+        @RequestParam("keyword") String keyword,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        List<UserSearchResponse> results = userApplicationService.searchUsers(currentUserId, keyword);
+        return ResponseEntity.ok(ApiResponse.success("搜索成功", results));
     }
 
     @GetMapping("/me")

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
+import BackFloating from "../components/BackFloating.vue";
 import { useDisputeDetail } from "../composables/useDisputeDetail";
 import ImageGrid from "../components/ImageGrid.vue";
 import CommentSection from "../components/CommentSection.vue";
@@ -61,7 +62,7 @@ const goToDemand = (did) => router.push(`/demand/${did}`);
 
     <div v-else-if="dispute" class="view-container">
       <header class="view-header">
-        <button class="back-link" @click="router.back()">← 返回纠纷列表</button>
+        <BackFloating to="/disputes" />
       </header>
 
       <!-- 1. 顶部投票进度条 -->

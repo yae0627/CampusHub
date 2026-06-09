@@ -124,15 +124,23 @@ export const adminHandlers = [
       );
     }
 
-    // 更新状态
+    // 更新状态，并同步调整信用分
     if (action === "ban") {
       store.userStatus[params.userId] = "banned";
+      if (!store.credits[params.userId]) store.credits[params.userId] = {};
+      store.credits[params.userId].creditScore = 30;
     } else if (action === "unban") {
       store.userStatus[params.userId] = "normal";
+      if (!store.credits[params.userId]) store.credits[params.userId] = {};
+      store.credits[params.userId].creditScore = 70;
     } else if (action === "restrict") {
       store.userStatus[params.userId] = "restricted";
+      if (!store.credits[params.userId]) store.credits[params.userId] = {};
+      store.credits[params.userId].creditScore = 30;
     } else if (action === "unrestrict") {
       store.userStatus[params.userId] = "normal";
+      if (!store.credits[params.userId]) store.credits[params.userId] = {};
+      store.credits[params.userId].creditScore = 70;
     }
 
     return new Response(JSON.stringify({ message: "操作成功" }), {

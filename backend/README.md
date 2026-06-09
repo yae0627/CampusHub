@@ -102,12 +102,34 @@ class XxxIntegrationTest extends AbstractIntegrationTest {
 # 1. 初始化数据库（每次重新测试前执行，会清空所有数据）
 mysql -u root -p campushub < ../init-schema.sql
 
-# 2. 启动后端
+# 2. 启动后端（正常启动，无预置数据）
 mvn spring-boot:run
+
+# 2-alt. 启动后端并写入种子数据（用于模拟真实用户场景）
+mvn spring-boot:run -Dspring-boot.run.profiles=seed
 
 # 3. 启动前端（在 frontend 目录新终端执行）
 cd ../frontend && npm run dev
 ```
+
+### 种子数据
+
+激活 `seed` profile 后，启动时自动写入 5 个测试用户，身份、信用分、状态严格对应。
+
+| 昵称 | 学号 | 密码 | Identity | CreditScore | CreditLevel | UserStatus |
+|------|------|------|----------|-------------|-------------|------------|
+| PremiumUser | 202600201 | Pass123! | PREMIUM | 95 | HIGH | NORMAL |
+| NormalUserA | 202600202 | Pass123! | NORMAL | 80 | MEDIUM | NORMAL |
+| NormalUserB | 202600203 | Pass123! | NORMAL | 75 | MEDIUM | NORMAL |
+| PoorUser | 202600204 | Pass123! | POOR | 45 | LOW | **LOCKED** |
+| AdminUser | 202600205 | Pass123! | ADMIN | 80 | MEDIUM | NORMAL |
+
+种子数据支持幂等执行 —— 重复启动时已存在的用户会跳过，身份和信用分会更新到预期值。
+
+种子数据实现位于 `infrastructure/seeding/`：
+- `SeedDataSet.java` —— 数据载体
+- `DatabaseSeeder.java` —— 通过应用服务写入，保证密码正确哈希
+- `SeedDataRunner.java` —— `CommandLineRunner`，通过 `@Profile("seed")` 控制
 
 ### 配置说明
 

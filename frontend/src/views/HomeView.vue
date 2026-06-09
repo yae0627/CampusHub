@@ -17,6 +17,12 @@ import SearchInput from "../components/SearchInput.vue";
 import { useContentMapper } from "../composables/useContentMapper";
 import { useContentActions } from "../composables/useContentActions";
 import { useAuth } from "../composables/useAuth";
+import {
+  BalanceTwo,
+  Message,
+  DocumentFolder,
+  Star,
+} from "@icon-park/vue-next";
 import { getDemandsList, getInformationList } from "../services/contentApi";
 import { getMyFavorites } from "../services/userApi";
 
@@ -50,10 +56,10 @@ const activeTags = ref(savedTags ? savedTags.split(",") : []);
 
 // 导航项配置（纠纷、消息、目录、收藏）
 const navItems = [
-  { key: "dispute", icon: "⚖️", label: "纠纷", route: "/disputes" },
-  { key: "message", icon: "💬", label: "消息", route: "/messages" },
-  { key: "directory", icon: "📁", label: "目录", route: "/directory" },
-  { key: "favorite", icon: "⭐", label: "收藏", route: "/favorites" },
+  { key: "dispute", icon: BalanceTwo, label: "纠纷", route: "/disputes?from=home" },
+  { key: "message", icon: Message, label: "消息", route: "/messages?from=home" },
+  { key: "directory", icon: DocumentFolder, label: "目录", route: "/directory?from=home" },
+  { key: "favorite", icon: Star, label: "收藏", route: "/favorites?from=home" },
 ];
 
 // 筛选标签配置
@@ -273,7 +279,7 @@ onUnmounted(() => {
                 type="button"
                 @click="goRoute(item.route)"
               >
-                <span class="icon-symbol">{{ item.icon }}</span>
+                <component :is="item.icon" size="22" fill="currentColor" class="nav-icon" />
                 <span class="icon-label">{{ item.label }}</span>
               </button>
 
@@ -579,8 +585,8 @@ onUnmounted(() => {
   color: var(--color-primary-hover);
 }
 
-.icon-symbol {
-  font-size: 1.4rem;
+.nav-icon {
+  color: inherit;
 }
 
 .icon-label {

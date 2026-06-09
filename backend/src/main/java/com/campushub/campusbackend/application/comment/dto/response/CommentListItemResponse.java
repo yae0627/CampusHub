@@ -17,6 +17,7 @@ public class CommentListItemResponse {
     private Long replyCount;
     private String status;
     private LocalDateTime createdDate;
+    private Long parentId;
     private List<CommentReplyResponse> replies;
 
     public Long getCommentId() {
@@ -97,6 +98,14 @@ public class CommentListItemResponse {
 
     public void setCreatedDate(LocalDateTime createdDate) {
         this.createdDate = createdDate;
+    }
+
+    public Long getParentId() {
+        return parentId;
+    }
+
+    public void setParentId(Long parentId) {
+        this.parentId = parentId;
     }
 
     public List<CommentReplyResponse> getReplies() {
