@@ -14,6 +14,7 @@
 <script setup>
 import { onMounted, ref, computed, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
+import BackFloating from "../components/BackFloating.vue";
 import ContentCard from "../components/ContentCard.vue";
 import OrderCard from "../components/OrderCard.vue";
 import PageHeader from "../components/PageHeader.vue";
@@ -145,7 +146,7 @@ async function fetchUserSpaceData() {
 
 // ===== 业务逻辑函数 =====
 function contactUser() {
-  router.push(`/chat/u-${profile.value.userId}`);
+  router.push(`/messages/${profile.value.userId}`);
 }
 
 async function toggleFavorite(card) {
@@ -195,6 +196,7 @@ watch(userId, () => {
 
 <template>
   <main class="design-page">
+    <BackFloating to="/home" />
     <section class="design-shell">
       <!-- 加载状态 -->
       <section v-if="loading" class="glass-card loading-state">

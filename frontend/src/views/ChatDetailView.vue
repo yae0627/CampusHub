@@ -2,6 +2,8 @@
 import { ref, computed, onMounted, onUpdated, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import PageHeader from "../components/PageHeader.vue";
+import { Undo, Delete } from "@icon-park/vue-next";
+import BackFloating from "../components/BackFloating.vue";
 import { useAuth } from "../composables/useAuth";
 import messageApi from "../services/messageApi";
 
@@ -198,11 +200,10 @@ watch(participantId, () => {
 <template>
   <div class="chat-detail-container">
     <!-- 顶部导航 -->
+    <BackFloating to="/messages" />
     <PageHeader
       :title="participantName"
       :showSearch="false"
-      :showBackButton="true"
-      @back="goBack"
     >
       <template #extra>
         <button
@@ -213,7 +214,7 @@ watch(participantId, () => {
           ⋮
         </button>
         <div v-if="showMoreOptions" class="more-options-menu">
-          <button @click="handleClearChat">🗑️ 清空对话</button>
+          <button @click="handleClearChat"><Delete size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 清空对话</button>
         </div>
       </template>
     </PageHeader>
@@ -292,14 +293,14 @@ watch(participantId, () => {
                 "
                 class="action-button"
               >
-                ↩️ 撤回
+                <Undo size="12" style="vertical-align: middle; transform: translateY(2.5px)" /> 撤回
               </button>
               <button
                 @click="handleDeleteMessage(message)"
                 title="删除消息"
                 class="action-button"
               >
-                🗑️ 删除
+                <Delete size="12" style="vertical-align: middle; transform: translateY(2.5px)" /> 删除
               </button>
             </div>
           </div>

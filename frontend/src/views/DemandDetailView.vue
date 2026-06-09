@@ -12,6 +12,8 @@
 <script setup>
 import { onMounted, ref, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
+import { Star, Caution } from "@icon-park/vue-next";
+import BackFloating from "../components/BackFloating.vue";
 import ImageGrid from "../components/ImageGrid.vue";
 import CommentSection from "../components/CommentSection.vue";
 import { getDemandDetail, deleteDemand } from "@/services/contentApi";
@@ -34,6 +36,20 @@ const { handleToggleFavorite, goToAuthorSpace } = useContentActions();
 
 // ===== 用户信息 =====
 const user = getCurrentUser();
+
+// 评论相关
+const commentSectionRef = ref(null);
+const commentText = ref("");
+
+async function submitComment() {
+  if (!commentText.value.trim()) return;
+  try {
+    await commentSectionRef.value.addComment(commentText.value);
+    commentText.value = "";
+  } catch {
+    // error handled in CommentSection
+  }
+}
 
 // ===== 页面数据状态 =====
 const demandDetail = ref(null);
@@ -225,6 +241,7 @@ onMounted(() => {
 
 <template>
   <main class="design-page">
+    <BackFloating to="/home" />
     <section class="design-shell">
       <!-- 加载状态 -->
       <section v-if="loading" class="glass-card loading-card">
@@ -262,13 +279,6 @@ onMounted(() => {
               </span>
             </div>
           </div>
-          <button
-            class="back-button detail-back-btn"
-            type="button"
-            @click="router.back()"
-          >
-            ← 返回
-          </button>
         </div>
 
         <div class="design-desc">
@@ -287,6 +297,19 @@ onMounted(() => {
           <div class="desc-item">
             <span class="desc-label">地点：</span>
             <span class="desc-value">{{ demandDetail.location }}</span>
+          </div>
+        </div>
+
+        <div
+          class="author-card clickable"
+          @click="goToAuthorSpace(demandDetail.authorId)"
+        >
+          <div class="author-details">
+            <h4>{{ demandDetail.authorName }}</h4>
+            <p v-if="authorCredit">
+              信用等级：{{ authorCredit.level }}
+            </p>
+            <p v-else>信用信息加载中...</p>
           </div>
         </div>
 
@@ -316,26 +339,10 @@ onMounted(() => {
           </ul>
         </div>
 
-        <div class="content-divider"></div>
-        <div
-          class="author-card clickable"
-          @click="goToAuthorSpace(demandDetail.authorId)"
-        >
-          <div class="author-details">
-            <h4>{{ demandDetail.authorName }}</h4>
-            <p v-if="authorCredit">
-              信用等级：{{ authorCredit.level }}（{{
-                authorCredit.completedOrderCount
-              }}个订单）
-            </p>
-            <p v-else>信用信息加载中...</p>
-          </div>
-        </div>
-
         <!-- 操作按钮 -->
         <div class="action-row detail-action-row">
           <button
-            v-if="isAuthor"
+            v-if="isAuthor && !associatedOrderId"
             class="secondary-button"
             type="button"
             @click="openOrderRequests"
@@ -383,7 +390,13 @@ onMounted(() => {
             type="button"
             @click="handleToggleFavorite(demandDetail)"
           >
-            {{ demandDetail.favorite ? "★ 已收藏" : "☆ 收藏" }}
+            <Star
+              :theme="demandDetail.favorite ? 'filled' : 'outline'"
+              size="16"
+              fill="currentColor"
+              style="vertical-align: middle; transform: translateY(2.5px)"
+            />
+            {{ demandDetail.favorite ? "已收藏" : "收藏" }}
           </button>
 
           <button
@@ -392,7 +405,14 @@ onMounted(() => {
             @click="reportVisible = !reportVisible"
           >
             <span v-if="reportVisible">✖ 取消</span>
-            <span v-else>🚩 举报</span>
+            <span v-else>
+              <Caution
+                theme="outline"
+                size="14"
+                style="vertical-align: middle; transform: translateY(2.5px)"
+              />
+              举报
+            </span>
           </button>
 
           <!-- 右侧删除按钮（仅作者可见） -->
@@ -425,12 +445,31 @@ onMounted(() => {
 
         <!-- 评论区组件 -->
         <CommentSection
+          ref="commentSectionRef"
           :target-id="demandDetail.contentId"
           target-type="demand"
           @comment-added="demandDetail.commentCount++"
         />
       </section>
     </section>
+
+    <!-- 评论输入固定底栏 -->
+    <div class="comment-bar">
+      <div v-if="commentSectionRef?.replyingTo" class="comment-bar__reply-hint">
+        回复 <strong>{{ commentSectionRef.replyingTo.authorName }}</strong>
+        <button class="comment-bar__cancel-reply" @click="commentSectionRef.cancelReply()">取消</button>
+      </div>
+      <div class="comment-bar__row">
+        <input
+          v-model="commentText"
+          class="comment-bar__input"
+          type="text"
+          :placeholder="commentSectionRef?.replyingTo ? '回复内容...' : '写下你的评论'"
+          @keyup.enter="submitComment"
+        />
+        <button class="primary-button" type="button" @click="submitComment">发送</button>
+      </div>
+    </div>
 
     <!-- 弹窗部分 -->
 
@@ -688,14 +727,6 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   font-size: 1.1rem;
-}
-
-.content-box {
-  padding: 16px;
-  background: var(--bg-soft);
-  border-radius: 12px;
-  margin: 12px 0;
-  line-height: 1.6;
 }
 
 .image-area {
@@ -1028,11 +1059,8 @@ onMounted(() => {
 
 .content-box {
   margin: 0;
-  padding: 16px;
-  background: var(--bg-card);
-  border: 1px solid var(--line-default);
-  border-radius: 12px;
-  color: var(--color-text);
+  padding: 16px 0;
+  color: var(--color-heading);
   line-height: 1.6;
   word-break: break-word;
 }
@@ -1373,5 +1401,67 @@ onMounted(() => {
 
 .cancel-req-btn:hover {
   background: rgba(220, 53, 69, 0.05) !important;
+}
+
+/* 评论固定底栏 */
+.comment-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: var(--bg-card);
+  border-top: 1px solid var(--line-default);
+  padding: 12px 24px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.comment-bar__reply-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin-bottom: 8px;
+  background: var(--color-primary-soft);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--color-primary-hover);
+}
+
+.comment-bar__cancel-reply {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--error);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.comment-bar__row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.comment-bar__input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  font-size: 0.95rem;
+  color: var(--color-heading);
+  background: var(--color-background-soft);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.comment-bar__input:focus {
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
 }
 </style>

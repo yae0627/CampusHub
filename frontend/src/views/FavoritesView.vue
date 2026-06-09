@@ -12,6 +12,7 @@
 <script setup>
 import { onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
+import BackFloating from "../components/BackFloating.vue";
 import ContentCard from "../components/ContentCard.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { useContentActions } from "../composables/useContentActions";
@@ -61,6 +62,7 @@ onMounted(() => {
 
 <template>
   <main class="design-page">
+    <BackFloating to="/home" />
     <section class="design-shell">
       <section class="glass-card">
         <PageHeader

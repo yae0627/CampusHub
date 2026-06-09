@@ -10,8 +10,12 @@ import com.campushub.campusbackend.application.user.service.UserAdminApplication
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.user.enums.Identity;
+import com.campushub.campusbackend.domain.user.enums.UserStatus;
+import com.campushub.campusbackend.domain.user.event.AdminPunishUserEvent;
+import com.campushub.campusbackend.domain.user.event.AdminUnbanUserEvent;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
+import com.campushub.campusbackend.infrastructure.event.DomainEventPublisher;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
@@ -22,9 +26,12 @@ import org.springframework.stereotype.Service;
 @Service
 public class UserAdminApplicationServiceImpl implements UserAdminApplicationService {
     private final UserRepository userRepository;
+    private final DomainEventPublisher eventPublisher;
 
-    public UserAdminApplicationServiceImpl(UserRepository userRepository) {
+    public UserAdminApplicationServiceImpl(UserRepository userRepository,
+                                           DomainEventPublisher eventPublisher) {
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository cannot be null");
+        this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher cannot be null");
     }
 
     @Override
@@ -70,8 +77,20 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
         }
 
         User targetUser = requireUser(userId);
+        UserStatus oldStatus = targetUser.getStatus();
         targetUser.changeStatus(request.getStatus());
         userRepository.save(targetUser);
+
+        // 管理员解除封禁/限制 → 信用分重置为 70
+        if (isUnbanOrUnrestrict(oldStatus, request.getStatus())) {
+            eventPublisher.publish(new AdminUnbanUserEvent(userId, adminId));
+        }
+
+        // 管理员封禁/限制 → 信用分重置为 30
+        if (isPunish(oldStatus, request.getStatus())) {
+            eventPublisher.publish(new AdminPunishUserEvent(userId, adminId));
+        }
+
         return toUpdateStatusResponse(targetUser);
     }
 
@@ -94,6 +113,16 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
         if (request == null) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "request cannot be null");
         }
+    }
+
+    private boolean isUnbanOrUnrestrict(UserStatus oldStatus, UserStatus newStatus) {
+        return (oldStatus == UserStatus.BANNED || oldStatus == UserStatus.LOCKED)
+            && newStatus == UserStatus.NORMAL;
+    }
+
+    private boolean isPunish(UserStatus oldStatus, UserStatus newStatus) {
+        return oldStatus == UserStatus.NORMAL
+            && (newStatus == UserStatus.BANNED || newStatus == UserStatus.LOCKED);
     }
 
     private String trimToNull(String text) {

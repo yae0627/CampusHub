@@ -10,6 +10,7 @@ import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.user.enums.UserStatus;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
+import com.campushub.campusbackend.infrastructure.event.DomainEventPublisher;
 import com.campushub.campusbackend.support.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +30,8 @@ class UserAdminApplicationServiceImplTest {
 
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private DomainEventPublisher eventPublisher;
 
     @InjectMocks
     private UserAdminApplicationServiceImpl service;

@@ -6,6 +6,9 @@ import com.campushub.campusbackend.application.user.dto.request.UpdateUserProfil
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserAvatarResponse;
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserProfileResponse;
 import com.campushub.campusbackend.application.user.dto.response.UserProfileResponse;
+import com.campushub.campusbackend.application.user.dto.response.UserSearchResponse;
+
+import java.util.List;
 
 /**
  * 用户应用服务接口。
@@ -65,4 +68,13 @@ public interface UserApplicationService {
      * @param userId 目标用户ID
      */
     void deleteUserAccount(Long currentUserId, Long userId);
+
+    /**
+     * 按昵称或学号搜索用户（排除当前用户）。
+     *
+     * @param currentUserId 当前用户ID
+     * @param keyword 搜索关键词
+     * @return 匹配用户列表
+     */
+    List<UserSearchResponse> searchUsers(Long currentUserId, String keyword);
 }

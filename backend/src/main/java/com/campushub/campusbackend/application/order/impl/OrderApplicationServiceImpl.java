@@ -16,12 +16,19 @@ import com.campushub.campusbackend.domain.content.model.DemandContent;
 import com.campushub.campusbackend.domain.content.repository.ContentRepository;
 import com.campushub.campusbackend.domain.order.enums.OrderRequestStatus;
 import com.campushub.campusbackend.domain.order.enums.OrderStatus;
+import com.campushub.campusbackend.domain.order.event.OrderCancelRequestedEvent;
+import com.campushub.campusbackend.domain.order.event.OrderCanceledEvent;
+import com.campushub.campusbackend.domain.order.event.OrderCompleteConfirmedEvent;
+import com.campushub.campusbackend.domain.order.event.OrderCreatedEvent;
+import com.campushub.campusbackend.domain.order.event.OrderPendingReviewEvent;
 import com.campushub.campusbackend.domain.order.model.Order;
 import com.campushub.campusbackend.domain.order.model.OrderRequest;
 import com.campushub.campusbackend.domain.order.repository.OrderRepository;
 import com.campushub.campusbackend.domain.order.repository.OrderRequestRepository;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
+import com.campushub.campusbackend.infrastructure.event.DomainEventPublisher;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,17 +50,20 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
     private final OrderRequestRepository orderRequestRepository;
     private final ContentRepository contentRepository;
     private final UserRepository userRepository;
+    private final DomainEventPublisher eventPublisher;
 
     public OrderApplicationServiceImpl(
         OrderRepository orderRepository,
         OrderRequestRepository orderRequestRepository,
         ContentRepository contentRepository,
-        UserRepository userRepository
+        UserRepository userRepository,
+        DomainEventPublisher eventPublisher
     ) {
         this.orderRepository = Objects.requireNonNull(orderRepository, "orderRepository cannot be null");
         this.orderRequestRepository = Objects.requireNonNull(orderRequestRepository, "orderRequestRepository cannot be null");
         this.contentRepository = Objects.requireNonNull(contentRepository, "contentRepository cannot be null");
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository cannot be null");
+        this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher cannot be null");
     }
 
     @Override
@@ -120,6 +130,10 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         demand.setDemandStatus(DemandStatus.IN_PROGRESS);
         contentRepository.saveDemand(demand);
 
+        // 发布订单创建事件
+        eventPublisher.publish(new OrderCreatedEvent(
+            order.getOrderId(), order.getDemandId(), order.getClientId(), order.getProviderId()));
+
         CreateOrderResponse response = new CreateOrderResponse();
         response.setOrderId(order.getOrderId());
         response.setDemandId(order.getDemandId());
@@ -144,11 +158,21 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         order.confirmComplete(currentUserId);
         orderRepository.save(order);
 
+        // 双方都已确认完成 → 进入待评价状态
         if (order.getStatus() == OrderStatus.PENDING_REVIEW) {
+            eventPublisher.publish(new OrderPendingReviewEvent(
+                order.getOrderId(), order.getClientId(), order.getProviderId()));
+
             contentRepository.findDemandById(order.getDemandId()).ifPresent(demand -> {
                 demand.setDemandStatus(DemandStatus.COMPLETED);
                 contentRepository.saveDemand(demand);
             });
+        } else {
+            // 仅单方确认完成 → 通知对方确认
+            Long targetUserId = order.getClientId().equals(currentUserId)
+                ? order.getProviderId() : order.getClientId();
+            eventPublisher.publish(new OrderCompleteConfirmedEvent(
+                order.getOrderId(), order.getDemandId(), currentUserId, targetUserId));
         }
     }
 
@@ -169,11 +193,21 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         order.confirmCancel(currentUserId);
         orderRepository.save(order);
 
+        // 双方都确认取消 → 订单已取消
         if (order.getStatus() == OrderStatus.CANCELED) {
+            eventPublisher.publish(new OrderCanceledEvent(
+                order.getOrderId(), order.getDemandId(), order.getClientId(), order.getProviderId()));
+
             contentRepository.findDemandById(order.getDemandId()).ifPresent(demand -> {
                 demand.setDemandStatus(DemandStatus.OPEN);
                 contentRepository.saveDemand(demand);
             });
+        } else {
+            // 仅单方申请取消 → 通知对方确认
+            Long targetUserId = order.getClientId().equals(currentUserId)
+                ? order.getProviderId() : order.getClientId();
+            eventPublisher.publish(new OrderCancelRequestedEvent(
+                order.getOrderId(), order.getDemandId(), currentUserId, targetUserId));
         }
     }
 
@@ -263,6 +297,10 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
 
         demand.setDemandStatus(DemandStatus.IN_PROGRESS);
         contentRepository.saveDemand(demand);
+
+        // 发布订单创建事件
+        eventPublisher.publish(new OrderCreatedEvent(
+            order.getOrderId(), order.getDemandId(), order.getClientId(), order.getProviderId()));
     }
 
     @Override

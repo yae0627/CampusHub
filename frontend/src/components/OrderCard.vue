@@ -12,7 +12,7 @@ const emit = defineEmits(["click", "authorClick"]);
 
 const statusClass = (status) => {
   if (status === "已完成") return "status--done";
-  if (status === "已取消") return "status--cancel";
+  if (status === "已取消" || status === "纠纷中") return "status--cancel";
   if (status === "待评价") return "status--wait";
   return "status--run";
 };

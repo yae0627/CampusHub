@@ -1,5 +1,4 @@
 import { getCurrentUser, requestJson } from "./httpClient";
-import { getDemandsList, getInformationList } from "./contentApi";
 import { toChineseCampus, toEnglishCampus } from "../utils/campusConverter";
 import { toChineseIdentity } from "../utils/identityConverter";
 
@@ -173,9 +172,19 @@ export async function getUserProfile(userId) {
   };
 }
 
+function toQueryString(params = {}) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      query.append(key, String(value));
+    }
+  });
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}
+
 /**
  * 获取指定用户发布的需求列表
- * 通过 ContentController 的需求接口，按 userId 进行过滤
  * @param {string|number} userId 用户 ID
  * @param {object} [params] 查询参数（分页、排序等）
  * @returns {Promise<Array>}
@@ -185,12 +194,14 @@ export async function getUserDemands(userId, params = {}) {
   if (!id) {
     throw new Error("无法获取用户需求列表。请先登录后重试。");
   }
-  return getDemandsList({ ...params, userId: id });
+  return requestJson(`/api/users/${id}/demands${toQueryString(params)}`, {
+    method: "GET",
+    auth: true,
+  });
 }
 
 /**
  * 获取指定用户发布的信息/咨询列表
- * 通过 ContentController 的信息接口，按 userId 进行过滤
  * @param {string|number} userId 用户 ID
  * @param {object} [params] 查询参数（分页、排序等）
  * @returns {Promise<Array>}
@@ -200,7 +211,10 @@ export async function getUserInformation(userId, params = {}) {
   if (!id) {
     throw new Error("无法获取用户资讯列表。请先登录后重试。");
   }
-  return getInformationList({ ...params, userId: id });
+  return requestJson(`/api/users/${id}/information${toQueryString(params)}`, {
+    method: "GET",
+    auth: true,
+  });
 }
 
 /**
@@ -259,4 +273,16 @@ export async function updateCurrentUserAvatar(imageId, userId) {
   }
 
   return updateUserAvatar(id, imageId);
+}
+
+/**
+ * 按昵称/学号搜索用户
+ * @param {string} keyword 搜索关键词
+ * @returns {Promise<any>}
+ */
+export async function searchUsers(keyword) {
+  return requestJson(`/api/users/search?keyword=${encodeURIComponent(keyword)}`, {
+    method: "GET",
+    auth: true,
+  });
 }

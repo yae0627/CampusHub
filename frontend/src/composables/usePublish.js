@@ -1,6 +1,7 @@
 import { ref, watch, computed } from "vue";
 import { useRouter } from "vue-router";
 import { createDemand, createInformation } from "../services/contentApi";
+import { toEnglishCampus } from "../utils/campusConverter";
 
 export function usePublish() {
   const router = useRouter();
@@ -10,6 +11,7 @@ export function usePublish() {
   const content = ref("");
   const reward = ref("");
   const location = ref("");
+  const deadline = ref("");
   const selectedCampus = ref("");
   const selectedTags = ref([]);
   const needApproval = ref(true);
@@ -20,6 +22,23 @@ export function usePublish() {
 
   const demandTags = ["跑腿", "失物招领", "二手交易"];
   const informationTags = ["学习资料", "校园资讯", "活动通知"];
+
+  const DEMAND_TAG_MAP = {
+    跑腿: "HELP_ERRAND",
+    失物招领: "LOST_FOUND",
+    二手交易: "SECOND_HAND_TRADE",
+  };
+
+  const INFO_TAG_MAP = {
+    学习资料: "LEARNING_MATERIAL",
+    校园资讯: "CAMPUS_NEWS",
+    活动通知: "ACTIVITY_NOTICE",
+  };
+
+  function convertTags(tags, type) {
+    const map = type === "demand" ? DEMAND_TAG_MAP : INFO_TAG_MAP;
+    return tags.map((t) => map[t] || t);
+  }
 
   const currentTagOptions = computed(() => {
     return publishType.value === "demand" ? demandTags : informationTags;
@@ -57,6 +76,10 @@ export function usePublish() {
         error.value = "请填写详细地点";
         return false;
       }
+      if (!deadline.value) {
+        error.value = "请选择截止日期";
+        return false;
+      }
       const rewardStr = String(reward.value);
       if (!rewardStr.trim()) {
         error.value = "请填写报酬";
@@ -77,14 +100,15 @@ export function usePublish() {
       const basePayload = {
         title: title.value.trim(),
         description: content.value.trim(),
-        tags: selectedTags.value,
+        tags: convertTags(selectedTags.value, publishType.value),
       };
 
       if (publishType.value === "demand") {
         await createDemand({
           ...basePayload,
           location: location.value.trim(),
-          campus: selectedCampus.value,
+          campus: toEnglishCampus(selectedCampus.value),
+          deadline: deadline.value + "T23:59:59",
           reward: Number(reward.value) || 0,
           isNeedAgree: needApproval.value,
         });
@@ -113,6 +137,7 @@ export function usePublish() {
     content,
     reward,
     location,
+    deadline,
     selectedCampus,
     selectedTags,
     needApproval,

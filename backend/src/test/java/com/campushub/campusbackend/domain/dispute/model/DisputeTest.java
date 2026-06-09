@@ -143,4 +143,93 @@ class DisputeTest {
         dispute.startProcessing();
         assertEquals(DisputeStatus.PROCESSING, dispute.getStatus());
     }
+
+    // ==================== 自动流转测试 ====================
+
+    @Test
+    void isExpiredOpen_recentDispute_shouldReturnFalse() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        assertFalse(dispute.isExpiredOpen());
+    }
+
+    @Test
+    void isExpiredOpen_oldDispute_shouldReturnTrue() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.setCreatedDate(java.time.LocalDateTime.now().minusDays(8));
+        assertTrue(dispute.isExpiredOpen());
+    }
+
+    @Test
+    void autoTransitionToProcessing_shouldChangeStatus() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.setCreatedDate(java.time.LocalDateTime.now().minusDays(8));
+        dispute.autoTransitionToProcessing();
+
+        assertEquals(DisputeStatus.PROCESSING, dispute.getStatus());
+        assertNotNull(dispute.getResolution());
+        assertTrue(dispute.getResolution().contains("自动转入处理中"));
+    }
+
+    @Test
+    void autoTransitionToProcessing_notOpen_shouldThrow() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.startProcessing();
+        assertThrows(IllegalStateException.class, () -> dispute.autoTransitionToProcessing());
+    }
+
+    @Test
+    void isExpiredProcessing_recentProcessing_shouldReturnFalse() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.startProcessing();
+        assertFalse(dispute.isExpiredProcessing());
+    }
+
+    @Test
+    void isExpiredProcessing_oldProcessing_shouldReturnTrue() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.setCreatedDate(java.time.LocalDateTime.now().minusDays(11));
+        dispute.startProcessing(); // 仅设状态
+        dispute.setCreatedDate(java.time.LocalDateTime.now().minusDays(11)); // startProcessing 不覆盖
+        assertTrue(dispute.isExpiredProcessing());
+    }
+
+    @Test
+    void autoResolve_shouldTransitionToResolved() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.startProcessing();
+        dispute.autoResolve();
+
+        assertEquals(DisputeStatus.RESOLVED, dispute.getStatus());
+        assertEquals(AdjudicateDecision.EXECUTE, dispute.getDecision());
+        assertNotNull(dispute.getResolution());
+        assertNotNull(dispute.getResolvedDate());
+    }
+
+    @Test
+    void autoResolve_notProcessing_shouldThrow() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        assertThrows(IllegalStateException.class, () -> dispute.autoResolve());
+    }
+
+    @Test
+    void needsAutoTransition_expiredOpen_shouldReturnTrue() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.setCreatedDate(java.time.LocalDateTime.now().minusDays(8));
+        assertTrue(dispute.needsAutoTransition());
+    }
+
+    @Test
+    void needsAutoTransition_expiredProcessing_shouldReturnTrue() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.setCreatedDate(java.time.LocalDateTime.now().minusDays(11));
+        dispute.startProcessing();
+        dispute.setCreatedDate(java.time.LocalDateTime.now().minusDays(11));
+        assertTrue(dispute.needsAutoTransition());
+    }
+
+    @Test
+    void needsAutoTransition_freshOpen_shouldReturnFalse() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        assertFalse(dispute.needsAutoTransition());
+    }
 }

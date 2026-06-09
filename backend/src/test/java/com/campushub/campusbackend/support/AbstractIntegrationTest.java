@@ -41,6 +41,9 @@ public abstract class AbstractIntegrationTest {
      */
     protected void truncateAllTables() {
         jdbcTemplate.execute("SET FOREIGN_KEY_CHECKS = 0");
+        jdbcTemplate.execute("TRUNCATE TABLE notifications");
+        jdbcTemplate.execute("TRUNCATE TABLE messages");
+        jdbcTemplate.execute("TRUNCATE TABLE conversations");
         jdbcTemplate.execute("TRUNCATE TABLE report_images");
         jdbcTemplate.execute("TRUNCATE TABLE reports");
         jdbcTemplate.execute("TRUNCATE TABLE dispute_images");

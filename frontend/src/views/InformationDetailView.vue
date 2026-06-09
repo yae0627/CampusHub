@@ -10,6 +10,8 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { ThumbsUp, Star, Caution } from "@icon-park/vue-next";
+import BackFloating from "../components/BackFloating.vue";
 import ImageGrid from "../components/ImageGrid.vue";
 import CommentSection from "../components/CommentSection.vue";
 import {
@@ -37,6 +39,20 @@ const showDeleteConfirmModal = ref(false);
 
 const user = getCurrentUser();
 const isAuthor = ref(false);
+
+// 评论相关
+const commentSectionRef = ref(null);
+const commentText = ref("");
+
+async function submitComment() {
+  if (!commentText.value.trim()) return;
+  try {
+    await commentSectionRef.value.addComment(commentText.value);
+    commentText.value = "";
+  } catch {
+    // error handled in CommentSection
+  }
+}
 
 // ===== 生命周期 =====
 onMounted(() => {
@@ -117,26 +133,13 @@ function submitReport() {
 
       <!-- 内容详情 -->
       <section v-else-if="informationDetail" class="glass-card">
-        <button class="back-button" type="button" @click="router.back()">
-          ← 返回
-        </button>
+        <BackFloating to="/home" />
         <h1 class="design-title">{{ informationDetail.title }}</h1>
         <p class="design-desc">
           作者：{{ informationDetail.authorName }} · 发布时间：{{
             informationDetail.createdDate
           }}
         </p>
-
-        <article class="content-box">
-          {{ informationDetail.description }}
-        </article>
-
-        <div
-          v-if="informationDetail.images && informationDetail.images.length > 0"
-          class="image-area"
-        >
-          <ImageGrid :images="informationDetail.images" />
-        </div>
 
         <div
           class="author-card clickable"
@@ -149,13 +152,22 @@ function submitReport() {
             <div class="author-details">
               <h4>{{ informationDetail.authorName }}</h4>
               <p v-if="authorCredit">
-                信用等级：{{ authorCredit.level }}（{{
-                  authorCredit.completedOrderCount
-                }}个订单）
+                信用等级：{{ authorCredit.level }}
               </p>
               <p v-else>信用信息加载中...</p>
             </div>
           </div>
+        </div>
+
+        <article class="content-box">
+          {{ informationDetail.description }}
+        </article>
+
+        <div
+          v-if="informationDetail.images && informationDetail.images.length > 0"
+          class="image-area"
+        >
+          <ImageGrid :images="informationDetail.images" />
         </div>
 
         <div class="action-row">
@@ -164,8 +176,14 @@ function submitReport() {
             type="button"
             @click="handleToggleFavorite(informationDetail)"
           >
+            <Star
+              :theme="informationDetail.favorite ? 'filled' : 'outline'"
+              size="16"
+              fill="currentColor"
+              style="vertical-align: middle; transform: translateY(2.5px)"
+            />
             <span>{{
-              informationDetail.favorite ? "★ 已收藏" : "☆ 收藏"
+              informationDetail.favorite ? "已收藏" : "收藏"
             }}</span>
           </button>
           <button
@@ -173,7 +191,8 @@ function submitReport() {
             type="button"
             @click="handleToggleLike(informationDetail)"
           >
-            <span>{{ informationDetail.liked ? "👍 已点赞" : "👍 点赞" }}</span>
+            <ThumbsUp theme="outline" size="16" style="vertical-align: middle; transform: translateY(2.5px)" />
+            <span>{{ informationDetail.liked ? "已点赞" : "点赞" }}</span>
             <span class="count-badge">{{ informationDetail.likes }}</span>
           </button>
           <button
@@ -181,7 +200,12 @@ function submitReport() {
             type="button"
             @click="reportVisible = !reportVisible"
           >
-            <span>🚩 举报</span>
+            <Caution
+              theme="outline"
+              size="16"
+              style="vertical-align: middle; transform: translateY(2.5px)"
+            />
+            <span>举报</span>
           </button>
 
           <div class="spacer"></div>
@@ -217,12 +241,31 @@ function submitReport() {
         </div>
 
         <CommentSection
+          ref="commentSectionRef"
           :target-id="informationDetail.contentId"
           target-type="information"
           @comment-added="informationDetail.commentCount++"
         />
       </section>
     </section>
+
+    <!-- 评论输入固定底栏 -->
+    <div class="comment-bar">
+      <div v-if="commentSectionRef?.replyingTo" class="comment-bar__reply-hint">
+        回复 <strong>{{ commentSectionRef.replyingTo.authorName }}</strong>
+        <button class="comment-bar__cancel-reply" @click="commentSectionRef.cancelReply()">取消</button>
+      </div>
+      <div class="comment-bar__row">
+        <input
+          v-model="commentText"
+          class="comment-bar__input"
+          type="text"
+          :placeholder="commentSectionRef?.replyingTo ? '回复内容...' : '写下你的评论'"
+          @keyup.enter="submitComment"
+        />
+        <button class="primary-button" type="button" @click="submitComment">发送</button>
+      </div>
+    </div>
 
     <!-- 删除确认弹窗 -->
     <div
@@ -271,10 +314,9 @@ function submitReport() {
 
 .content-box {
   margin-top: 12px;
-  background: var(--bg-soft);
-  border-radius: 12px;
   padding: 12px;
   line-height: 1.6;
+  color: var(--color-heading);
 }
 
 .image-area {
@@ -681,5 +723,67 @@ function submitReport() {
 .danger-button:hover {
   filter: brightness(1.1);
   transform: translateY(-1px);
+}
+
+/* 评论固定底栏 */
+.comment-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: var(--bg-card);
+  border-top: 1px solid var(--line-default);
+  padding: 12px 24px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.comment-bar__reply-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin-bottom: 8px;
+  background: var(--color-primary-soft);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--color-primary-hover);
+}
+
+.comment-bar__cancel-reply {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--error);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.comment-bar__row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.comment-bar__input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  font-size: 0.95rem;
+  color: var(--color-heading);
+  background: var(--color-background-soft);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.comment-bar__input:focus {
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
 }
 </style>

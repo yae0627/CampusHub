@@ -116,7 +116,7 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
     public DisputeDetailResponse getDisputeDetail(Long currentUserId, Long disputeId) {
         Dispute dispute = disputeRepository.findById(disputeId)
             .orElseThrow(() -> new BusinessException(ErrorCode.DISPUTE_NOT_FOUND));
-
+        tryAutoClose(dispute);
         return toDetailResponse(dispute, currentUserId);
     }
 
@@ -128,7 +128,7 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
         if (dispute == null) {
             return null;
         }
-
+        tryAutoClose(dispute);
         return toDetailResponse(dispute, currentUserId);
     }
 
@@ -146,6 +146,7 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
 
         List<DisputeListItemResponse> items = new ArrayList<>();
         for (Dispute dispute : disputePage.getContent()) {
+            tryAutoClose(dispute);
             DisputeListItemResponse item = new DisputeListItemResponse();
             item.setDisputeId(dispute.getDisputeId());
             item.setOrderId(dispute.getOrderId());
@@ -172,6 +173,7 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
     public VoteDisputeResponse voteDispute(Long currentUserId, Long disputeId, VoteDisputeRequest request) {
         Dispute dispute = disputeRepository.findById(disputeId)
             .orElseThrow(() -> new BusinessException(ErrorCode.DISPUTE_NOT_FOUND));
+        tryAutoClose(dispute);
 
         if (!dispute.isOpen()) {
             throw new BusinessException(ErrorCode.DISPUTE_NOT_OPEN);
@@ -256,6 +258,7 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
 
         List<DisputeListItemResponse> items = new ArrayList<>();
         for (Dispute dispute : disputes) {
+            tryAutoClose(dispute);
             items.add(toAdminListItem(dispute, userNameMap));
         }
 
@@ -272,7 +275,7 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
         requireAdmin(adminId);
         Dispute dispute = disputeRepository.findById(disputeId)
             .orElseThrow(() -> new BusinessException(ErrorCode.DISPUTE_NOT_FOUND));
-
+        tryAutoClose(dispute);
         return toAdminDetailResponse(dispute);
     }
 
@@ -286,6 +289,7 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
 
         Dispute dispute = disputeRepository.findById(disputeId)
             .orElseThrow(() -> new BusinessException(ErrorCode.DISPUTE_NOT_FOUND));
+        tryAutoClose(dispute);
 
         if (!dispute.isOpen()) {
             throw new BusinessException(ErrorCode.DISPUTE_NOT_OPEN);
@@ -315,6 +319,34 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
         response.setDecision(dispute.getDecision().name());
         response.setResolvedDate(dispute.getResolvedDate());
         return response;
+    }
+
+    // ---------- 懒更新 ----------
+
+    /**
+     * 懒更新：根据纠纷的过期状态自动推进到下一步。
+     * OPEN 超 7 天 → PROCESSING；PROCESSING 超 10 天 → RESOLVED。
+     */
+    private void tryAutoClose(Dispute dispute) {
+        if (dispute.isExpiredOpen()) {
+            dispute.autoTransitionToProcessing();
+            disputeRepository.save(dispute);
+            eventPublisher.publish(buildAutoCloseEvent(dispute));
+        } else if (dispute.isExpiredProcessing()) {
+            dispute.autoResolve();
+            disputeRepository.save(dispute);
+            eventPublisher.publish(buildAutoCloseEvent(dispute));
+        }
+    }
+
+    private DisputeCompletedEvent buildAutoCloseEvent(Dispute dispute) {
+        return new DisputeCompletedEvent(
+            dispute.getDisputeId(), dispute.getOrderId(),
+            dispute.getComplainantId(), dispute.getRespondentId(),
+            dispute.getStatus(), dispute.getResolution(),
+            dispute.getSupportingCount(), dispute.getOpposingCount(),
+            dispute.getResolvedDate(), dispute.getDecision()
+        );
     }
 
     // ---------- 私有方法 ----------

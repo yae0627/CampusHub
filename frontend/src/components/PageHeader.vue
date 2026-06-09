@@ -1,4 +1,5 @@
 <script setup>
+import { ArrowLeft } from "@icon-park/vue-next";
 import SearchInput from "./SearchInput.vue";
 
 defineProps({
@@ -31,7 +32,7 @@ defineEmits(["update:modelValue", "search", "back"]);
         class="back-button"
         title="返回"
       >
-        ← 返回
+        <ArrowLeft size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 返回
       </button>
       <h1 class="page-title">{{ title }}</h1>
       <p v-if="description" class="page-desc">{{ description }}</p>
