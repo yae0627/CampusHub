@@ -30,6 +30,7 @@ public class Dispute {
     private List<Long> images;
     private int supportingCount;
     private int opposingCount;
+    private Long version;
     private LocalDateTime createdDate;
     private LocalDateTime resolvedDate;
 
@@ -142,11 +143,71 @@ public class Dispute {
         this.status = DisputeStatus.PROCESSING;
     }
 
+    /** OPEN 状态超过此天数自动转为 PROCESSING。 */
+    private static final int AUTO_PROCESSING_DAYS = 7;
+    /** PROCESSING 状态超过此天数自动裁定为 RESOLVED。 */
+    private static final int AUTO_RESOLVE_DAYS = 3;
+
     /**
      * 判断纠纷是否在投票阶段。
      */
     public boolean isOpen() {
         return this.status == DisputeStatus.OPEN;
+    }
+
+    /**
+     * OPEN 状态是否已超过 {@value #AUTO_PROCESSING_DAYS} 天，需要自动转入 PROCESSING。
+     */
+    public boolean isExpiredOpen() {
+        return isOpen() && createdDate != null
+            && createdDate.plusDays(AUTO_PROCESSING_DAYS).isBefore(LocalDateTime.now());
+    }
+
+    /**
+     * PROCESSING 状态是否已超过 {@value #AUTO_RESOLVE_DAYS} 天（自创建起 {@value #AUTO_PROCESSING_DAYS}+{@value #AUTO_RESOLVE_DAYS} 天），
+     * 需要自动裁定为 RESOLVED。
+     */
+    public boolean isExpiredProcessing() {
+        return status == DisputeStatus.PROCESSING && createdDate != null
+            && createdDate.plusDays(AUTO_PROCESSING_DAYS + AUTO_RESOLVE_DAYS).isBefore(LocalDateTime.now());
+    }
+
+    /**
+     * 判断纠纷是否有待处理的自动状态流转。
+     */
+    public boolean needsAutoTransition() {
+        return isExpiredOpen() || isExpiredProcessing();
+    }
+
+    /**
+     * OPEN → PROCESSING：超过 7 天自动转入处理中。
+     *
+     * @throws IllegalStateException 如果纠纷不在 OPEN 状态
+     */
+    public void autoTransitionToProcessing() {
+        if (!isOpen()) {
+            throw new IllegalStateException("只有 OPEN 状态的纠纷才能自动转入 PROCESSING，当前状态：" + this.status);
+        }
+        this.status = DisputeStatus.PROCESSING;
+        this.resolution = "系统自动处理：纠纷超过" + AUTO_PROCESSING_DAYS + "天未解决，自动转入处理中";
+        this.resolvedDate = LocalDateTime.now();
+    }
+
+    /**
+     * PROCESSING → RESOLVED：超过 3 天管理员未裁定，自动执行。
+     *
+     * @throws IllegalStateException 如果纠纷不在 PROCESSING 状态
+     */
+    public void autoResolve() {
+        if (this.status != DisputeStatus.PROCESSING) {
+            throw new IllegalStateException("只有 PROCESSING 状态的纠纷才能自动裁定，当前状态：" + this.status);
+        }
+        this.status = DisputeStatus.RESOLVED;
+        this.decision = AdjudicateDecision.EXECUTE;
+        this.resolution = "系统自动裁定：纠纷超过" + (AUTO_PROCESSING_DAYS + AUTO_RESOLVE_DAYS)
+            + "天未解决，自动关闭";
+        this.adjudicateReason = this.resolution;
+        this.resolvedDate = LocalDateTime.now();
     }
 
     /**
@@ -252,6 +313,14 @@ public class Dispute {
 
     public void setOpposingCount(int opposingCount) {
         this.opposingCount = opposingCount;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public LocalDateTime getCreatedDate() {

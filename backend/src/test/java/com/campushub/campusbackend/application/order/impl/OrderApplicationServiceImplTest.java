@@ -15,6 +15,7 @@ import com.campushub.campusbackend.domain.order.model.OrderRequest;
 import com.campushub.campusbackend.domain.order.repository.OrderRepository;
 import com.campushub.campusbackend.domain.order.repository.OrderRequestRepository;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
+import com.campushub.campusbackend.infrastructure.event.DomainEventPublisher;
 import com.campushub.campusbackend.support.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,6 +59,8 @@ class OrderApplicationServiceImplTest {
     private ContentRepository contentRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private DomainEventPublisher eventPublisher;
 
     @InjectMocks
     private OrderApplicationServiceImpl service;

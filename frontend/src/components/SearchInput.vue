@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { Search } from "@icon-park/vue-next";
 
 const props = defineProps({
   modelValue: String,
@@ -15,11 +16,11 @@ defineEmits(["update:modelValue", "search"]);
 <template>
   <div class="search-input-container">
     <div class="search-input-wrapper">
-      <span class="search-icon">🔍</span>
+      <Search class="search-icon" theme="outline" size="16" fill="currentColor" />
       <input
         :value="modelValue"
         @input="$emit('update:modelValue', $event.target.value)"
-        @keyup.enter="$emit('search')"
+        @keyup.enter="$emit('search', modelValue)"
         type="text"
         class="search-input"
         :placeholder="placeholder"
@@ -51,8 +52,9 @@ defineEmits(["update:modelValue", "search"]);
 .search-icon {
   position: absolute;
   left: 12px;
+  top: 50%;
+  transform: translateY(calc(-50% + 2.5px));
   color: var(--color-text-soft);
-  font-size: 14px;
 }
 
 .search-input {

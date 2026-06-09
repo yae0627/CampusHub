@@ -373,8 +373,67 @@ CREATE TABLE `report_images` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='举报-图片关联表';
 
 
+-- ===================================================================
+-- 19. notifications  通知表
+-- ===================================================================
+DROP TABLE IF EXISTS `notifications`;
+CREATE TABLE `notifications` (
+    `notification_id`   BIGINT          NOT NULL AUTO_INCREMENT  COMMENT '通知ID（主键）',
+    `recipient_id`      BIGINT          NOT NULL                 COMMENT '接收者ID',
+    `type`              VARCHAR(50)     NOT NULL                 COMMENT '通知类型',
+    `title`             VARCHAR(255)    NOT NULL                 COMMENT '通知标题',
+    `content`           TEXT            NOT NULL                 COMMENT '通知内容',
+    `is_read`           TINYINT(1)      NOT NULL DEFAULT 0       COMMENT '是否已读',
+    `related_id`        BIGINT          DEFAULT NULL             COMMENT '关联业务ID',
+    `created_date`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`notification_id`),
+    INDEX `idx_recipient_id` (`recipient_id`),
+    INDEX `idx_type` (`type`),
+    INDEX `idx_is_read` (`is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知表';
+
+
+-- ===================================================================
+-- 20. conversations  会话表
+-- ===================================================================
+DROP TABLE IF EXISTS `conversations`;
+CREATE TABLE `conversations` (
+    `conversation_id`   BIGINT      NOT NULL AUTO_INCREMENT  COMMENT '会话ID（主键）',
+    `user_id_1`         BIGINT      NOT NULL                 COMMENT '参与者1',
+    `user_id_2`         BIGINT      NOT NULL                 COMMENT '参与者2',
+    `last_message_id`   BIGINT      DEFAULT NULL             COMMENT '最后消息ID',
+    `last_message_time` DATETIME    DEFAULT NULL             COMMENT '最后消息时间',
+    `created_date`      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updated_date`      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后更新时间',
+    PRIMARY KEY (`conversation_id`),
+    UNIQUE KEY `uk_user_pair` (`user_id_1`, `user_id_2`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='会话表';
+
+
+-- ===================================================================
+-- 21. messages  消息表
+-- ===================================================================
+DROP TABLE IF EXISTS `messages`;
+CREATE TABLE `messages` (
+    `message_id`            BIGINT          NOT NULL AUTO_INCREMENT  COMMENT '消息ID（主键）',
+    `conversation_id`       BIGINT          NOT NULL                 COMMENT '会话ID',
+    `sender_id`             BIGINT          NOT NULL                 COMMENT '发送者ID',
+    `receiver_id`           BIGINT          NOT NULL                 COMMENT '接收者ID',
+    `content`               TEXT            NOT NULL                 COMMENT '消息内容',
+    `type`                  VARCHAR(50)     NOT NULL DEFAULT 'TEXT'  COMMENT '消息类型',
+    `is_read`               TINYINT(1)      NOT NULL DEFAULT 0       COMMENT '是否已读',
+    `is_recalled`           TINYINT(1)      NOT NULL DEFAULT 0       COMMENT '是否已撤回',
+    `is_deleted_by_sender`  TINYINT(1)      NOT NULL DEFAULT 0       COMMENT '发送者是否删除',
+    `is_deleted_by_receiver` TINYINT(1)     NOT NULL DEFAULT 0       COMMENT '接收者是否删除',
+    `send_time`             DATETIME        NOT NULL                 COMMENT '发送时间',
+    `created_date`          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`message_id`),
+    INDEX `idx_conversation_id` (`conversation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='消息表';
+
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ===================================================================
--- 脚本结束（18 张表）
+-- 脚本结束（21 张表）
 -- ===================================================================

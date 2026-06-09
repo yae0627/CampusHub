@@ -1,5 +1,7 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, onMounted, computed } from "vue";
+import { useRouter } from "vue-router";
+import { ThumbsUp, Comment } from "@icon-park/vue-next";
 import {
   createComment,
   getComments,
@@ -9,43 +11,37 @@ import {
 
 const props = defineProps({
   targetId: {
-    type: String,
+    type: [String, Number],
     required: true,
   },
   targetType: {
     type: String,
-    required: true, // 'demand' | 'information'
+    required: true,
   },
 });
 
+const backendTargetType = computed(() =>
+  props.targetType === "information" || props.targetType === "demand"
+    ? "CONTENT"
+    : props.targetType,
+);
+
 const emit = defineEmits(["commentAdded"]);
+const router = useRouter();
 
 const comments = ref([]);
-const commentInput = ref("");
-const replyingTo = ref(null); // { commentId, authorName, parentId }
+const replyingTo = ref(null);
 const loading = ref(false);
 
-// 获取评论列表
 async function fetchComments() {
   loading.value = true;
   try {
     const response = await getComments({
       targetId: props.targetId,
-      targetType: props.targetType,
+      targetType: backendTargetType.value,
     });
     const data = response?.data || response;
-    const allItems = data.items || [];
-
-    // 转换为嵌套结构
-    const roots = allItems.filter((c) => !c.parentId);
-    const replies = allItems.filter((c) => c.parentId);
-
-    roots.forEach((root) => {
-      root.replies = replies.filter((r) => r.parentId === root.commentId);
-    });
-
-    // 按时间倒序显示根评论
-    comments.value = roots.reverse();
+    comments.value = (data.items || []).reverse();
   } catch (err) {
     console.error("加载评论失败:", err);
   } finally {
@@ -71,39 +67,42 @@ async function toggleCommentLike(comment) {
   }
 }
 
+function goToAuthorSpace(authorId) {
+  if (authorId) router.push(`/personal-space/${authorId}`);
+}
+
 function startReply(comment, parent = null) {
   replyingTo.value = {
     commentId: comment.commentId,
     authorName: comment.authorName,
     parentId: parent ? parent.commentId : comment.commentId,
   };
-  commentInput.value = "";
-  // 自动聚焦输入框
-  const inputEl = document.querySelector(".input-line");
-  if (inputEl) inputEl.focus();
 }
 
 function cancelReply() {
   replyingTo.value = null;
 }
 
-async function addComment() {
-  if (!commentInput.value.trim()) {
-    return;
-  }
-  try {
-    const parentCommentId = replyingTo.value
-      ? replyingTo.value.commentId
-      : null;
+async function addComment(text) {
+  if (!text.trim()) return;
 
+  const parentCommentId = replyingTo.value
+    ? replyingTo.value.parentId
+    : null;
+
+  try {
     const response = await createComment({
       targetId: props.targetId,
-      targetType: props.targetType,
-      text: commentInput.value.trim(),
+      targetType: backendTargetType.value,
+      text: text.trim(),
       parentCommentId,
     });
 
     const newComment = response?.data || response;
+
+    if (replyingTo.value) {
+      newComment._replyTo = replyingTo.value.authorName;
+    }
 
     if (!parentCommentId) {
       newComment.replies = [];
@@ -118,11 +117,11 @@ async function addComment() {
       }
     }
 
-    commentInput.value = "";
     replyingTo.value = null;
     emit("commentAdded", newComment);
   } catch (err) {
     console.error("发布评论失败:", err);
+    throw err;
   }
 }
 
@@ -131,29 +130,13 @@ onMounted(() => {
     fetchComments();
   }
 });
+
+defineExpose({ addComment, replyingTo, cancelReply });
 </script>
 
 <template>
   <div class="comment-box">
     <h3 class="side-title">评论 ({{ comments.length }})</h3>
-
-    <!-- 回复提示 -->
-    <div v-if="replyingTo" class="reply-indicator">
-      回复 <strong>{{ replyingTo.authorName }}</strong>
-      <button class="cancel-reply" @click="cancelReply">取消</button>
-    </div>
-
-    <div class="send-row">
-      <input
-        v-model="commentInput"
-        class="input-line"
-        type="text"
-        :placeholder="replyingTo ? '回复内容...' : '写下你的评论'"
-      />
-      <button class="primary-button" type="button" @click="addComment">
-        发送
-      </button>
-    </div>
 
     <div v-if="loading" class="loading-comments">加载中...</div>
 
@@ -161,7 +144,12 @@ onMounted(() => {
       <div v-for="item in comments" :key="item.commentId" class="comment-item">
         <div class="comment-main">
           <div class="comment-header">
-            <strong class="comment-author">{{ item.authorName }}</strong>
+            <div class="comment-author" @click="goToAuthorSpace(item.authorId)">
+              <span class="comment-avatar">{{
+                (item.authorName || "?").slice(0, 1)
+              }}</span>
+              <strong class="comment-name">{{ item.authorName }}</strong>
+            </div>
             <span class="comment-date">{{
               item.createdDate
                 ? new Date(item.createdDate).toLocaleString()
@@ -174,15 +162,14 @@ onMounted(() => {
               :class="['action-btn', { 'action-btn--active': item.liked }]"
               @click="toggleCommentLike(item)"
             >
-              <span>👍</span> {{ item.likeCount || 0 }}
+              <ThumbsUp theme="outline" size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> {{ item.likeCount || 0 }}
             </button>
             <button class="action-btn" @click="startReply(item)">
-              <span>💬</span> 回复
+              <Comment theme="outline" size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 回复
             </button>
           </div>
         </div>
 
-        <!-- 二级评论区 -->
         <div
           v-if="item.replies && item.replies.length > 0"
           class="replies-area"
@@ -193,7 +180,12 @@ onMounted(() => {
             class="reply-item"
           >
             <div class="comment-header">
-              <strong class="comment-author">{{ reply.authorName }}</strong>
+              <div class="comment-author" @click="goToAuthorSpace(reply.authorId)">
+                <span class="comment-avatar">{{
+                  (reply.authorName || "?").slice(0, 1)
+                }}</span>
+                <strong class="comment-name">{{ reply.authorName }}</strong>
+              </div>
               <span class="comment-date">{{
                 reply.createdDate
                   ? new Date(reply.createdDate).toLocaleString()
@@ -201,17 +193,17 @@ onMounted(() => {
               }}</span>
             </div>
             <div class="comment-content">
-              {{ reply.text }}
+              <span class="reply-at">回复 {{ reply._replyTo || item.authorName }}：</span>{{ reply.text }}
             </div>
             <div class="comment-actions">
               <button
                 :class="['action-btn', { 'action-btn--active': reply.liked }]"
                 @click="toggleCommentLike(reply)"
               >
-                <span>👍</span> {{ reply.likeCount || 0 }}
+                <ThumbsUp theme="outline" size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> {{ reply.likeCount || 0 }}
               </button>
               <button class="action-btn" @click="startReply(reply, item)">
-                <span>💬</span> 回复
+                <Comment theme="outline" size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 回复
               </button>
             </div>
           </div>
@@ -228,6 +220,7 @@ onMounted(() => {
 <style scoped>
 .comment-box {
   margin-top: 32px;
+  padding-bottom: 80px;
 }
 
 .side-title {
@@ -235,46 +228,6 @@ onMounted(() => {
   font-weight: 700;
   margin-bottom: 20px;
   color: var(--color-heading);
-}
-
-.reply-indicator {
-  padding: 8px 12px;
-  background: var(--bg-soft);
-  border-radius: 8px;
-  margin-bottom: 12px;
-  font-size: 0.9rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.cancel-reply {
-  background: none;
-  border: none;
-  color: var(--color-primary);
-  cursor: pointer;
-  font-size: 0.8rem;
-}
-
-.send-row {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.input-line {
-  flex: 1;
-  padding: 10px 16px;
-  border: 1px solid var(--line-default);
-  border-radius: 12px;
-  background: var(--bg-input);
-  outline: none;
-  transition: all 0.2s;
-}
-
-.input-line:focus {
-  border-color: var(--color-primary);
-  background: white;
 }
 
 .comments-list {
@@ -295,6 +248,31 @@ onMounted(() => {
 }
 
 .comment-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.comment-author:hover {
+  opacity: 0.7;
+}
+
+.comment-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.comment-name {
   font-size: 0.95rem;
   color: var(--color-heading);
 }

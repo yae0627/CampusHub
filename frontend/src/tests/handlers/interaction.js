@@ -23,7 +23,7 @@ function findContent(contentId) {
 export const interactionHandlers = [
   // ── 点赞 ──
   http.post(
-    "/api/contents/information/:contentId/likes",
+    "/api/contents/information/:contentId/like",
     ({ request, params }) => {
       if (!getCurrentUser(request)) return unauthRes();
       const info = store.informations.find(
@@ -45,7 +45,7 @@ export const interactionHandlers = [
   ),
 
   http.delete(
-    "/api/contents/information/:contentId/likes",
+    "/api/contents/information/:contentId/like",
     ({ request, params }) => {
       if (!getCurrentUser(request)) return unauthRes();
       const info = store.informations.find(
@@ -112,13 +112,18 @@ export const interactionHandlers = [
 
     const {
       targetId,
-      content: commentContent,
+      text: commentContent,
       parentId,
       targetUserName,
       targetType,
     } = await request.json();
     const target = findContent(targetId);
     if (!target && !parentId) return notFoundRes();
+
+    // 将 CONTENT 类型映射回原始类型以便存储和查询
+    const storeTargetType = targetType === "CONTENT"
+      ? (targetId?.startsWith("d-") ? "demand" : "information")
+      : (targetType || "information");
 
     const newComment = {
       commentId: `c-${Date.now()}`,
@@ -127,15 +132,11 @@ export const interactionHandlers = [
         (parentId
           ? store.comments.find((c) => c.commentId === parentId)?.targetId
           : null),
-      targetType:
-        targetType ||
-        (parentId
-          ? store.comments.find((c) => c.commentId === parentId)?.targetType
-          : "information"),
+      targetType: storeTargetType,
       authorId: user.userId,
       authorName: user.nickname,
       authorAvatar: user.avatarUrl || null,
-      content: commentContent,
+      text: commentContent,
       createdDate: new Date().toISOString(),
       parentId: parentId || null,
       likeCount: 0,
@@ -162,9 +163,13 @@ export const interactionHandlers = [
     const targetId = url.searchParams.get("targetId");
     const targetType = url.searchParams.get("targetType") || "information";
 
-    const allComments = (store.comments || []).filter(
-      (c) => c.targetId === targetId && c.targetType === targetType,
-    );
+    const allComments = (store.comments || []).filter((c) => {
+      const idMatch = c.targetId === targetId;
+      if (targetType === "CONTENT") {
+        return idMatch && (c.targetType === "information" || c.targetType === "demand" || c.targetType === "CONTENT");
+      }
+      return idMatch && c.targetType === targetType;
+    });
     allComments.sort(
       (a, b) => new Date(a.createdDate) - new Date(b.createdDate),
     );

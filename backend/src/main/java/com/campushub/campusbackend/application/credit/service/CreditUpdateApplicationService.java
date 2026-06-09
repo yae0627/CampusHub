@@ -22,7 +22,7 @@ public interface CreditUpdateApplicationService {
      * @param providerScore 协助方收到的评分
      */
     void updateCreditByReviews(Long clientId, Long providerId,
-                              BigDecimal clientScore, BigDecimal providerScore);
+                              BigDecimal clientScore, BigDecimal providerScore, Long relatedOrderId);
     
     /**
      * 根据纠纷裁定更新信用积分。

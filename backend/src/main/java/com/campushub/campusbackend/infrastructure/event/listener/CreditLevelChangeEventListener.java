@@ -3,6 +3,7 @@ package com.campushub.campusbackend.infrastructure.event.listener;
 import com.campushub.campusbackend.domain.credit.enums.CreditLevel;
 import com.campushub.campusbackend.domain.credit.event.CreditLevelChangeEvent;
 import com.campushub.campusbackend.domain.user.enums.Identity;
+import com.campushub.campusbackend.domain.user.enums.UserStatus;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
 import org.slf4j.Logger;
@@ -43,29 +44,39 @@ public class CreditLevelChangeEventListener {
                 event.getUserId(), event.getOldLevel(), event.getNewLevel());
 
             User user = userRepository.findById(event.getUserId()).orElse(null);
+            Identity oldIdentity = user != null ? user.getIdentity() : null;
             if (user == null) {
                 logger.warn("未找到用户: 用户ID={}", event.getUserId());
                 return;
             }
 
             // 管理员身份不受信用等级影响
-            if (user.getIdentity() == Identity.ADMIN) {
+            if (oldIdentity == Identity.ADMIN) {
                 logger.info("用户为管理员，跳过身份同步: 用户ID={}", event.getUserId());
                 return;
             }
 
             Identity expectedIdentity = mapLevelToIdentity(event.getNewLevel());
-            if (user.getIdentity() == expectedIdentity) {
+            if (oldIdentity == expectedIdentity) {
                 logger.debug("用户身份已匹配，无需更新: 用户ID={}, 身份={}",
-                    event.getUserId(), user.getIdentity());
+                    event.getUserId(), oldIdentity);
                 return;
             }
 
             user.changeIdentity(expectedIdentity);
+
+            //检查用户身份，对用户进行相应的权限调整
+            //用户进入POOR身份，用户进入LOCKED状态，反之则解除LOCKED状态
+            if (expectedIdentity == Identity.POOR && oldIdentity != Identity.POOR) {
+                user.changeStatus(UserStatus.LOCKED);
+            } else if(expectedIdentity != Identity.POOR && oldIdentity == Identity.POOR) {
+                user.changeStatus(UserStatus.NORMAL);
+            }
+
             userRepository.save(user);
 
             logger.info("信用等级变更导致身份同步: 用户ID={}, 旧身份={}, 新身份={}",
-                event.getUserId(), user.getIdentity(), expectedIdentity);
+                event.getUserId(), oldIdentity, expectedIdentity);
 
         } catch (Exception e) {
             logger.error("处理 CreditLevelChangeEvent 失败: 用户ID={}",

@@ -25,4 +25,10 @@ public enum CreditChangeType {
 
 
     // ==================== 系统行为相关（System Behavior） ====================
+
+    /** 管理员解除封禁/限制时重置信用分 */
+    ADMIN_UNBAN_CREDIT_RESET,
+
+    /** 管理员封禁/限制时重置信用分 */
+    ADMIN_PUNISH_CREDIT_RESET,
 }

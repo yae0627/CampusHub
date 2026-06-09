@@ -11,6 +11,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { useRoute } from "vue-router";
+import BackFloating from "../components/BackFloating.vue";
 import { useOrderOperations } from "../composables/useOrderOperations";
 
 const route = useRoute();
@@ -81,6 +82,7 @@ async function handleSubmitReview() {
 
 <template>
   <main class="design-page">
+    <BackFloating to="/home" />
     <section class="design-shell">
       <!-- 加载状态 -->
       <div v-if="loading" class="loading-state">
@@ -119,7 +121,7 @@ async function handleSubmitReview() {
             <span v-else-if="status === '待评价'">⏳</span>
             <span v-else-if="status === '已完成'">✅</span>
             <span v-else-if="status === '已取消'">❌</span>
-            <span v-else-if="status === '发起纠纷'">⚖️</span>
+            <span v-else-if="status === '纠纷中' || status === '发起纠纷'">❌</span>
           </div>
           <div class="status-info">
             <h2 class="status-text">{{ status }}</h2>
@@ -135,11 +137,10 @@ async function handleSubmitReview() {
             <p v-else-if="status === '已取消'" class="status-tip">
               该订单由于某些原因已被取消
             </p>
-            <p v-else-if="status === '发起纠纷'" class="status-tip">
+            <p v-else-if="status === '纠纷中' || status === '发起纠纷'" class="status-tip">
               该订单已进入纠纷处理流程，等待仲裁处理
             </p>
           </div>
-          <button class="back-pill-btn" @click="$router.back()">← 返回</button>
         </header>
 
         <div class="detail-grid">

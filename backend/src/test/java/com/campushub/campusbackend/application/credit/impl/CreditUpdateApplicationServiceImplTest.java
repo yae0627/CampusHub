@@ -128,7 +128,7 @@ class CreditUpdateApplicationServiceImplTest {
         doNothing().when(creditRepository).save(any(Credit.class));
         doNothing().when(creditRecordRepository).save(any(CreditRecord.class));
 
-        service.updateCreditByReviews(10L, 20L, BigDecimal.valueOf(4.0), BigDecimal.valueOf(3.0));
+        service.updateCreditByReviews(10L, 20L, BigDecimal.valueOf(4.0), BigDecimal.valueOf(3.0), 100L);
 
         // 两个用户的信用都被保存了（每次 updateCreditWithRecord 调用 save(credit) 两次）
         verify(creditRepository, atLeast(2)).save(any(Credit.class));
@@ -144,7 +144,7 @@ class CreditUpdateApplicationServiceImplTest {
         doNothing().when(creditRepository).save(any(Credit.class));
         doNothing().when(creditRecordRepository).save(any(CreditRecord.class));
 
-        service.updateCreditByReviews(10L, 20L, null, null);
+        service.updateCreditByReviews(10L, 20L, null, null, 100L    );
 
         verify(creditRepository, atLeast(2)).save(any(Credit.class));
     }
@@ -224,7 +224,7 @@ class CreditUpdateApplicationServiceImplTest {
         // oppositeWeight = 1.25 + 0.25 * ((95-90)/10) = 1.375
         // upWeight = (1 - 0.5625) * 1.375 = 0.6015625
         // delta = 1.6 * 0.6015625 = 0.9625
-        service.updateCreditByReviews(10L, 20L, BigDecimal.valueOf(4.5), BigDecimal.valueOf(3.0));
+        service.updateCreditByReviews(10L, 20L, BigDecimal.valueOf(4.5), BigDecimal.valueOf(3.0), 100L);
 
         assertDoesNotThrow(() -> verify(creditRepository, atLeast(2)).save(any(Credit.class)));
     }

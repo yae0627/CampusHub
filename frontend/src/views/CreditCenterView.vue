@@ -1,5 +1,6 @@
 ﻿<script setup>
 import { onMounted, ref } from "vue";
+import BackFloating from "../components/BackFloating.vue";
 import { useCredit } from "../composables/useCredit";
 
 /**
@@ -28,6 +29,7 @@ onMounted(() => {
 
 <template>
   <main class="design-page">
+    <BackFloating to="/home" />
     <section class="design-shell">
       <section class="glass-card">
         <h1 class="design-title">信用中心</h1>

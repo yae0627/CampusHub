@@ -8,6 +8,8 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue";
+import { Search, Harm, Protect, Alarm } from "@icon-park/vue-next";
+import { toChineseStatus } from "@/utils/statusConverter";
 import { useRouter } from "vue-router";
 import { getUserList, updateUserStatus } from "@/services/adminApi";
 import { getUserMe } from "@/services/userApi";
@@ -141,7 +143,7 @@ onMounted(async () => {
           class="search-input"
           @keyup.enter="handleSearch"
         />
-        <button class="search-btn" @click="handleSearch">🔍 搜索</button>
+        <button class="search-btn" @click="handleSearch"><Search size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 搜索</button>
       </div>
     </div>
 
@@ -168,22 +170,17 @@ onMounted(async () => {
         <span class="col-id">学号</span>
         <span class="col-campus">校区</span>
         <span class="col-credit">信用分数</span>
+        <span class="col-status">状态</span>
         <span class="col-actions">操作</span>
       </div>
 
       <div v-for="user in users" :key="user.userId" class="user-item">
         <div class="col-avatar">
-          <div class="avatar">{{ user.nickname?.slice(0, 1) || "👤" }}</div>
+          <div class="avatar">{{ user.nickname?.slice(0, 1) || "U" }}</div>
         </div>
 
         <div class="col-name">
           <span class="user-name">{{ user.nickname }}</span>
-          <span
-            v-if="user.status !== 'normal'"
-            :class="['status-badge', `status-${user.status}`]"
-          >
-            {{ user.status === "banned" ? "已封禁" : "已限制" }}
-          </span>
         </div>
 
         <div class="col-id">{{ user.studentId }}</div>
@@ -191,10 +188,13 @@ onMounted(async () => {
         <div class="col-campus">{{ user.campus }}</div>
 
         <div class="col-credit">
-          <div class="credit-info">
-            <span class="credit-score">{{ user.creditScore }}</span>
-            <span class="credit-level">{{ user.level }}</span>
-          </div>
+          <span class="credit-score">{{ user.creditScore }}</span>
+        </div>
+
+        <div class="col-status">
+          <span :class="['status-badge', `status-${user.status || 'normal'}`]">
+            {{ toChineseStatus(user.status || 'normal') }}
+          </span>
         </div>
 
         <div class="col-actions">
@@ -209,9 +209,7 @@ onMounted(async () => {
               class="action-btn manage-btn"
               @click="openMenu(user.userId)"
               :disabled="!canManageUser(user.userId)"
-              :title="
-                !canManageUser(user.userId) ? '无法管理自己' : '点击管理用户'
-              "
+              :title="!canManageUser(user.userId) ? '无法管理自己' : '点击管理用户'"
             >
               ⋮ 管理
             </button>
@@ -220,22 +218,24 @@ onMounted(async () => {
               class="action-menu"
               @click.stop
             >
-              <button @click="showConfirm('ban', user.userId, user.nickname)">
-                🔒 封禁用户
-              </button>
-              <button @click="showConfirm('unban', user.userId, user.nickname)">
-                🔓 解除封禁
-              </button>
-              <button
-                @click="showConfirm('restrict', user.userId, user.nickname)"
-              >
-                ⚠️ 限制用户
-              </button>
-              <button
-                @click="showConfirm('unrestrict', user.userId, user.nickname)"
-              >
-                ✅ 解除限制
-              </button>
+              <template v-if="user.status === 'banned'">
+                <button @click="showConfirm('unban', user.userId, user.nickname)">
+                  <Protect size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 解除封禁
+                </button>
+              </template>
+              <template v-else-if="user.status === 'restricted'">
+                <button @click="showConfirm('unrestrict', user.userId, user.nickname)">
+                  <Protect size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 解除限制
+                </button>
+              </template>
+              <template v-else>
+                <button @click="showConfirm('ban', user.userId, user.nickname)">
+                  <Harm size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 封禁用户
+                </button>
+                <button @click="showConfirm('restrict', user.userId, user.nickname)">
+                  <Alarm size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 限制用户
+                </button>
+              </template>
             </div>
           </div>
         </div>
@@ -315,6 +315,11 @@ onMounted(async () => {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
+.col-status {
+  display: flex;
+  align-items: center;
+}
+
 /* 状态显示 */
 .loading-state,
 .error-state {
@@ -355,7 +360,7 @@ onMounted(async () => {
 
 .list-header {
   display: grid;
-  grid-template-columns: 50px 120px 120px 100px 120px 1fr;
+  grid-template-columns: 50px 120px 120px 100px 120px 80px 1fr;
   gap: 16px;
   padding: 16px;
   background: var(--bg-soft);
@@ -369,7 +374,7 @@ onMounted(async () => {
 
 .user-item {
   display: grid;
-  grid-template-columns: 50px 120px 120px 100px 120px 1fr;
+  grid-template-columns: 50px 120px 120px 100px 120px 80px 1fr;
   gap: 16px;
   align-items: center;
   padding: 16px;
@@ -418,6 +423,12 @@ onMounted(async () => {
   padding: 4px 8px;
   border-radius: 4px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-normal {
+  background: rgba(18, 183, 106, 0.1);
+  color: #12b76a;
 }
 
 .status-banned {
@@ -436,21 +447,10 @@ onMounted(async () => {
   font-size: 0.95rem;
 }
 
-.credit-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .credit-score {
   font-weight: 700;
   color: var(--color-primary);
   font-size: 1rem;
-}
-
-.credit-level {
-  font-size: 0.8rem;
-  color: var(--color-text-soft);
 }
 
 .col-actions {
@@ -624,7 +624,7 @@ onMounted(async () => {
 @media (max-width: 1024px) {
   .list-header,
   .user-item {
-    grid-template-columns: 40px 100px 100px 80px 100px 1fr;
+    grid-template-columns: 40px 100px 100px 80px 100px 70px 1fr;
   }
 }
 

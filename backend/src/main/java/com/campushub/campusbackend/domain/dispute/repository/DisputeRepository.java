@@ -1,6 +1,7 @@
 package com.campushub.campusbackend.domain.dispute.repository;
 
 import com.campushub.campusbackend.domain.dispute.model.Dispute;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -64,4 +65,18 @@ public interface DisputeRepository {
      * @param disputeId 纠纷 ID
      */
     void deleteById(Long disputeId);
+
+    /**
+     * 分页查询状态为 OPEN 且已超过自动关闭期限的纠纷（应转入 PROCESSING）。
+     *
+     * @param deadline 截止时间（创建时间早于此时间的纠纷视为过期）
+     * @param pageable 分页参数
+     * @return 过期纠纷分页
+     */
+    Page<Dispute> findExpiredOpen(LocalDateTime deadline, Pageable pageable);
+
+    /**
+     * 分页查询状态为 PROCESSING 且已超过自动裁定期限的纠纷（应自动裁定为 RESOLVED）。
+     */
+    Page<Dispute> findExpiredProcessing(LocalDateTime deadline, Pageable pageable);
 }

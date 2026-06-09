@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { ThumbsUp, Star, PreviewOpen, Comment } from "@icon-park/vue-next";
 
 const props = defineProps({
   item: {
@@ -59,21 +60,12 @@ const authorDisplayName = computed(
       type="button"
       @click="handleFavorite"
     >
-      <svg
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        :class="['star-icon', { 'star-icon--filled': item.favorite }]"
-      >
-        <polygon
-          points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
-        ></polygon>
-      </svg>
+      <Star
+        :theme="item.favorite ? 'filled' : 'outline'"
+        size="18"
+        fill="currentColor"
+        style="vertical-align: middle; transform: translateY(2.5px)"
+      />
     </button>
 
     <!-- 封面图 -->
@@ -111,8 +103,8 @@ const authorDisplayName = computed(
         class="info-meta"
       >
         <div class="stats">
-          <span>浏览 {{ item.views || 0 }}</span>
-          <span>评论 {{ item.comments || 0 }}</span>
+          <span><PreviewOpen size="12" style="vertical-align: middle; transform: translateY(2.5px)" /> {{ item.views || 0 }}</span>
+          <span><Comment size="12" style="vertical-align: middle; transform: translateY(2.5px)" /> {{ item.comments || 0 }}</span>
         </div>
         <button
           v-if="item.likes !== undefined"
@@ -120,7 +112,7 @@ const authorDisplayName = computed(
           type="button"
           @click="handleLike"
         >
-          👍 {{ item.likes }}
+          <ThumbsUp theme="outline" size="12" style="vertical-align: middle; transform: translateY(2.5px)" /> {{ item.likes }}
         </button>
       </div>
     </div>
@@ -171,9 +163,8 @@ const authorDisplayName = computed(
   color: var(--warning);
 }
 
-.star-icon--filled {
-  fill: var(--warning);
-  stroke: var(--warning);
+.favorite-toggle--active {
+  color: var(--warning);
 }
 
 .card-cover {
@@ -267,6 +258,9 @@ const authorDisplayName = computed(
 }
 
 .like-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   background: var(--color-primary-soft);
   color: var(--color-primary-hover);
   border: none;

@@ -46,6 +46,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 内容应用服务实现。
@@ -364,6 +365,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     }
 
     @Override
+    @Transactional
     public FavoriteResponse addFavorite(Long currentUserId, Long contentId) {
         User user = requireUser(currentUserId);
         ContentType type = resolveContentType(contentId);
@@ -380,6 +382,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     }
 
     @Override
+    @Transactional
     public void removeFavorite(Long currentUserId, Long contentId) {
         User user = requireUser(currentUserId);
         Optional<Favorite> existing = favoriteRepository.findByUserIdAndContentId(user.getUserId(), contentId);
@@ -691,6 +694,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     }
 
     @Override
+    @Transactional
     public LikeResponse likeInformation(Long currentUserId, Long contentId) {
         User user = requireUser(currentUserId);
         InformationContent information = contentRepository.findInformationById(contentId)
@@ -704,6 +708,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     }
 
     @Override
+    @Transactional
     public LikeResponse unlikeInformation(Long currentUserId, Long contentId) {
         User user = requireUser(currentUserId);
         InformationContent information = contentRepository.findInformationById(contentId)

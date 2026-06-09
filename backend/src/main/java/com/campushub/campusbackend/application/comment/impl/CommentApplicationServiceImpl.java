@@ -4,6 +4,7 @@ import com.campushub.campusbackend.application.comment.dto.request.CreateComment
 import com.campushub.campusbackend.application.comment.dto.response.CommentLikeResponse;
 import com.campushub.campusbackend.application.comment.dto.response.CommentListItemResponse;
 import com.campushub.campusbackend.application.comment.dto.response.CommentPageResponse;
+import com.campushub.campusbackend.application.comment.dto.response.CommentReplyResponse;
 import com.campushub.campusbackend.application.comment.dto.response.CreateCommentResponse;
 import com.campushub.campusbackend.application.comment.service.CommentApplicationService;
 import com.campushub.campusbackend.common.exception.BusinessException;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 评论应用服务实现。
@@ -48,6 +50,7 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
     }
 
     @Override
+    @Transactional
     public CreateCommentResponse createComment(Long currentUserId, CreateCommentRequest request) {
         User author = requireUser(currentUserId);
         ensureCanComment(author);
@@ -98,7 +101,15 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
 
         List<CommentListItemResponse> items = new ArrayList<>();
         for (Comment comment : topLevel) {
-            items.add(toListItem(comment));
+            CommentListItemResponse item = toListItem(comment);
+            // 附带该顶级评论的所有回复
+            List<Comment> replies = commentRepository.findRepliesByParentId(comment.getCommentId(), 1, 50);
+            List<CommentReplyResponse> replyItems = new ArrayList<>();
+            for (Comment reply : replies) {
+                replyItems.add(toReplyItem(reply));
+            }
+            item.setReplies(replyItems);
+            items.add(item);
         }
 
         CommentPageResponse response = new CommentPageResponse();
@@ -137,6 +148,7 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
     }
 
     @Override
+    @Transactional
     public void deleteComment(Long currentUserId, Long commentId) {
         User currentUser = requireUser(currentUserId);
         Comment comment = commentRepository.findById(commentId)
@@ -153,6 +165,7 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
     }
 
     @Override
+    @Transactional
     public CommentLikeResponse likeComment(Long currentUserId, Long commentId) {
         User currentUser = requireUser(currentUserId);
         Comment comment = commentRepository.findById(commentId)
@@ -170,6 +183,7 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
     }
 
     @Override
+    @Transactional
     public CommentLikeResponse unlikeComment(Long currentUserId, Long commentId) {
         User currentUser = requireUser(currentUserId);
         Comment comment = commentRepository.findById(commentId)
@@ -197,8 +211,21 @@ public class CommentApplicationServiceImpl implements CommentApplicationService 
         response.setLikeCount(comment.getLikeCount());
         response.setStatus(comment.getStatus().name());
         response.setCreatedDate(comment.getCreatedDate());
+        response.setParentId(comment.getParentCommentId());
 
         response.setReplyCount(commentRepository.countRepliesByParentId(comment.getCommentId()));
+        return response;
+    }
+
+    private CommentReplyResponse toReplyItem(Comment comment) {
+        CommentReplyResponse response = new CommentReplyResponse();
+        response.setCommentId(comment.getCommentId());
+        response.setParentCommentId(comment.getParentCommentId());
+        response.setAuthorId(comment.getAuthorId());
+        response.setAuthorName(resolveAuthorName(comment.getAuthorId()));
+        response.setText(buildDisplayText(comment));
+        response.setLikeCount(comment.getLikeCount());
+        response.setCreatedDate(comment.getCreatedDate());
         return response;
     }
 

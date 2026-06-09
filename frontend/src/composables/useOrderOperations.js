@@ -22,7 +22,8 @@ export function useOrderOperations() {
       待评价: "badge--wait",
       已完成: "badge--done",
       已取消: "badge--cancel",
-      发起纠纷: "badge--dispute",
+      纠纷中: "badge--cancel",
+      发起纠纷: "badge--cancel",
     };
     return map[status.value] || "";
   });
@@ -43,7 +44,7 @@ export function useOrderOperations() {
     if (isOrderParty.value) return true;
 
     // 非双方用户只能在订单处于纠纷状态时访问（因为纠纷需要公开仲裁）
-    const disputeStatuses = ["已取消", "发起纠纷"];
+    const disputeStatuses = ["已取消", "纠纷中", "发起纠纷"];
     return disputeStatuses.includes(status.value);
   });
 

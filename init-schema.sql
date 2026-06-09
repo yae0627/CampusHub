@@ -1,7 +1,7 @@
 -- ===================================================================
 -- CampusHub 数据库初始化脚本
 --
--- 基于后端 JPA 实体自动生成（17 张表）
+-- 基于后端 JPA 实体自动生成（20 张表）
 -- 适用数据库：MySQL 8.0+
 -- 字符集：utf8mb4
 --
@@ -427,6 +427,81 @@ CREATE TABLE `report_images` (
 
 
 -- ===================================================================
+-- 19. notifications  通知表
+--     领域模型：domain/message/model/Notification.java
+--     JPA 实体：infrastructure/message/jpa/NotificationJpaEntity.java
+-- ===================================================================
+DROP TABLE IF EXISTS `notifications`;
+CREATE TABLE `notifications` (
+    `notification_id`   BIGINT          NOT NULL AUTO_INCREMENT  COMMENT '通知ID（主键）',
+    `recipient_id`      BIGINT          NOT NULL                 COMMENT '接收者ID（关联 users.user_id）',
+    `type`              VARCHAR(50)     NOT NULL                 COMMENT '通知类型（枚举：ORDER_NOTIFICATION/CREDIT_NOTIFICATION/SYSTEM_NOTIFICATION/CONFLICT_NOTIFICATION）',
+    `title`             VARCHAR(255)    NOT NULL                 COMMENT '通知标题',
+    `content`           TEXT            NOT NULL                 COMMENT '通知内容',
+    `is_read`           TINYINT(1)      NOT NULL DEFAULT 0       COMMENT '是否已读（0=未读，1=已读）',
+    `related_id`        BIGINT          DEFAULT NULL             COMMENT '关联业务ID（如订单ID、评价ID等）',
+    `created_date`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`notification_id`),
+    INDEX `idx_recipient_id` (`recipient_id`),
+    INDEX `idx_type` (`type`),
+    INDEX `idx_is_read` (`is_read`),
+    INDEX `idx_created_date` (`created_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知表';
+
+
+-- ===================================================================
+-- 20. conversations  会话表
+--     领域模型：domain/message/model/Conversation.java
+--     JPA 实体：infrastructure/message/jpa/ConversationJpaEntity.java
+--     说明：user_id_1 < user_id_2 保证两个用户间只有一条会话记录
+-- ===================================================================
+DROP TABLE IF EXISTS `conversations`;
+CREATE TABLE `conversations` (
+    `conversation_id`   BIGINT      NOT NULL AUTO_INCREMENT  COMMENT '会话ID（主键）',
+    `user_id_1`         BIGINT      NOT NULL                 COMMENT '参与者1（较小者）',
+    `user_id_2`         BIGINT      NOT NULL                 COMMENT '参与者2（较大者）',
+    `last_message_id`   BIGINT      DEFAULT NULL             COMMENT '最后消息ID（关联 messages.message_id）',
+    `last_message_time` DATETIME    DEFAULT NULL             COMMENT '最后消息时间',
+    `created_date`      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updated_date`      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后更新时间',
+    PRIMARY KEY (`conversation_id`),
+    UNIQUE KEY `uk_user_pair` (`user_id_1`, `user_id_2`),
+    INDEX `idx_user_id_1` (`user_id_1`),
+    INDEX `idx_user_id_2` (`user_id_2`),
+    INDEX `idx_last_message_time` (`last_message_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='会话表';
+
+
+-- ===================================================================
+-- 21. messages  消息表
+--     领域模型：domain/message/model/Message.java
+--     JPA 实体：infrastructure/message/jpa/MessageJpaEntity.java
+--     说明：软删除字段分别记录发送者和接收者的删除状态，互不影响
+-- ===================================================================
+DROP TABLE IF EXISTS `messages`;
+CREATE TABLE `messages` (
+    `message_id`            BIGINT          NOT NULL AUTO_INCREMENT  COMMENT '消息ID（主键）',
+    `conversation_id`       BIGINT          NOT NULL                 COMMENT '会话ID（关联 conversations.conversation_id）',
+    `sender_id`             BIGINT          NOT NULL                 COMMENT '发送者ID（关联 users.user_id）',
+    `receiver_id`           BIGINT          NOT NULL                 COMMENT '接收者ID（关联 users.user_id）',
+    `content`               TEXT            NOT NULL                 COMMENT '消息内容',
+    `type`                  VARCHAR(50)     NOT NULL DEFAULT 'TEXT'  COMMENT '消息类型（枚举：TEXT/ORDER_NOTIFICATION/CREDIT_NOTIFICATION/SYSTEM_NOTIFICATION/CONFLICT_NOTIFICATION）',
+    `is_read`               TINYINT(1)      NOT NULL DEFAULT 0       COMMENT '接收者是否已读（0=未读，1=已读）',
+    `is_recalled`           TINYINT(1)      NOT NULL DEFAULT 0       COMMENT '是否已撤回（0=正常，1=已撤回）',
+    `is_deleted_by_sender`  TINYINT(1)      NOT NULL DEFAULT 0       COMMENT '发送者是否删除（0=未删除，1=已删除）',
+    `is_deleted_by_receiver` TINYINT(1)     NOT NULL DEFAULT 0       COMMENT '接收者是否删除（0=未删除，1=已删除）',
+    `send_time`             DATETIME        NOT NULL                 COMMENT '发送时间',
+    `created_date`          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`message_id`),
+    INDEX `idx_conversation_id` (`conversation_id`),
+    INDEX `idx_sender_id` (`sender_id`),
+    INDEX `idx_receiver_id` (`receiver_id`),
+    INDEX `idx_type` (`type`),
+    INDEX `idx_send_time` (`send_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='消息表';
+
+
+-- ===================================================================
 -- 外键约束（可选，视项目需要决定是否启用）
 -- 如使用 JPA 关联或应用层保证引用完整性，可注释掉外键以获得更好性能
 -- ===================================================================
@@ -471,7 +546,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ===================================================================
 -- 脚本结束
 --
--- 表清单（18 张）：
+-- 表清单（21 张）：
 --   users             用户表
 --   images            图片表
 --   contents          内容表（需求+资讯）
@@ -490,4 +565,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 --   dispute_images    纠纷-图片关联表
 --   reports           举报表
 --   report_images     举报-图片关联表
+--   notifications     通知表
+--   conversations     会话表
+--   messages          消息表
 -- ===================================================================

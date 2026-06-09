@@ -8,6 +8,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue";
+import { Caution, Search, BalanceTwo } from "@icon-park/vue-next";
 import {
   getDisputeList,
   getReportList,
@@ -160,7 +161,7 @@ onMounted(() => {
           class="search-input"
           @keyup.enter="handleSearch"
         />
-        <button class="search-btn" @click="handleSearch">🔍 搜索</button>
+        <button class="search-btn" @click="handleSearch"><Search size="14" style="vertical-align: middle; transform: translateY(2.5px)" /> 搜索</button>
       </div>
     </div>
 
@@ -193,7 +194,18 @@ onMounted(() => {
             item.itemType === 'dispute' ? 'badge-dispute' : 'badge-report',
           ]"
         >
-          {{ item.itemType === "dispute" ? "⚖️ 申诉" : "🚩 举报" }}
+          <template v-if="item.itemType === 'dispute'">
+            <BalanceTwo size="14" style="vertical-align: middle; transform: translateY(2.5px)" />
+            申诉
+          </template>
+          <template v-else>
+            <Caution
+              theme="outline"
+              size="14"
+              style="vertical-align: middle; transform: translateY(2.5px)"
+            />
+            举报
+          </template>
         </div>
 
         <!-- 申诉人/举报人信息 -->

@@ -78,7 +78,7 @@ public class CreditUpdateEventListener {
             
             // 在新事务中更新信用积分
             doUpdateCredits(event.getClientId(), event.getProviderId(), 
-                        clientScore, providerScore);
+                        clientScore, providerScore, event.getOrderId());
             
             logger.info("信用积分更新完成: 订单ID={}", event.getOrderId());
             
@@ -192,12 +192,12 @@ public class CreditUpdateEventListener {
      */
     @Transactional
     public void doUpdateCredits(Long clientId, Long providerId,
-                               BigDecimal clientScore, BigDecimal providerScore) {
+                               BigDecimal clientScore, BigDecimal providerScore, Long relatedOrderId) {
         logger.debug("开始更新信用积分 - 需求方: {}({} 分), 协助方: {}({} 分)", 
             clientId, clientScore, providerId, providerScore);
         
         // 调用应用服务进行实际的信用更新
-        creditUpdateService.updateCreditByReviews(clientId, providerId, clientScore, providerScore);
+        creditUpdateService.updateCreditByReviews(clientId, providerId, clientScore, providerScore, relatedOrderId);
         
         logger.info("信用更新成功 - 需求方: {}, 协助方: {}", clientId, providerId);
     }
