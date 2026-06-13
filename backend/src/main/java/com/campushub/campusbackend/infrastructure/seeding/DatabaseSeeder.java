@@ -2,13 +2,13 @@ package com.campushub.campusbackend.infrastructure.seeding;
 
 import com.campushub.campusbackend.application.comment.dto.request.CreateCommentRequest;
 import com.campushub.campusbackend.application.comment.dto.response.CreateCommentResponse;
-import com.campushub.campusbackend.application.comment.impl.CommentApplicationServiceImpl;
+import com.campushub.campusbackend.application.comment.service.CommentApplicationService;
 import com.campushub.campusbackend.application.content.dto.request.CreateInformationRequest;
 import com.campushub.campusbackend.application.content.dto.response.CreateInformationResponse;
-import com.campushub.campusbackend.application.content.impl.ContentApplicationServiceImpl;
+import com.campushub.campusbackend.application.content.service.ContentApplicationService;
 import com.campushub.campusbackend.application.user.dto.request.RegisterRequest;
 import com.campushub.campusbackend.application.user.dto.response.RegisterResponse;
-import com.campushub.campusbackend.application.user.impl.AuthApplicationServiceImpl;
+import com.campushub.campusbackend.application.user.service.AuthApplicationService;
 import com.campushub.campusbackend.domain.credit.enums.CreditLevel;
 import com.campushub.campusbackend.domain.credit.model.Credit;
 import com.campushub.campusbackend.domain.credit.repository.CreditRepository;
@@ -32,17 +32,17 @@ public class DatabaseSeeder {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseSeeder.class);
 
-    private final AuthApplicationServiceImpl authService;
+    private final AuthApplicationService authService;
     private final UserRepository userRepository;
     private final CreditRepository creditRepository;
-    private final ContentApplicationServiceImpl contentService;
-    private final CommentApplicationServiceImpl commentService;
+    private final ContentApplicationService contentService;
+    private final CommentApplicationService commentService;
 
-    public DatabaseSeeder(AuthApplicationServiceImpl authService,
+    public DatabaseSeeder(AuthApplicationService authService,
                           UserRepository userRepository,
                           CreditRepository creditRepository,
-                          ContentApplicationServiceImpl contentService,
-                          CommentApplicationServiceImpl commentService) {
+                          ContentApplicationService contentService,
+                          CommentApplicationService commentService) {
         this.authService = authService;
         this.userRepository = userRepository;
         this.creditRepository = creditRepository;
