@@ -62,10 +62,9 @@ public class Credit {
 			throw new IllegalArgumentException("points must be a positive number");
 		}
 		this.creditScore += points;
-		// 信用分上限为 100.0
-		if (this.creditScore > 100.0) {
-			this.creditScore = 100.0;
-		}
+		// 信用分上限为 100.0，保留一位小数
+		this.creditScore = Math.min(this.creditScore, 100.0);
+		this.creditScore = Math.round(this.creditScore * 10.0) / 10.0;
 		updateCreditLevel();
 		touchUpdatedDate();
 	}
@@ -82,10 +81,9 @@ public class Credit {
 			throw new IllegalArgumentException("points must be a positive number");
 		}
 		this.creditScore -= points;
-		// 信用分下限为 0.0
-		if (this.creditScore < 0.0) {
-			this.creditScore = 0.0;
-		}
+		// 信用分下限为 0.0，保留一位小数
+		this.creditScore = Math.max(this.creditScore, 0.0);
+		this.creditScore = Math.round(this.creditScore * 10.0) / 10.0;
 		updateCreditLevel();
 		touchUpdatedDate();
 	}

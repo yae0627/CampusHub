@@ -1,7 +1,7 @@
 ﻿<script setup>
 import { onMounted } from "vue";
 import { useRouter } from "vue-router";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import ContentCard from "../components/ContentCard.vue";
 import OrderCard from "../components/OrderCard.vue";
 import PageHeader from "../components/PageHeader.vue";
@@ -60,8 +60,7 @@ async function toggleLike(card) {
 </script>
 
 <template>
-  <main class="design-page">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
     <section class="design-shell">
       <section class="glass-card">
         <PageHeader
@@ -147,7 +146,7 @@ async function toggleLike(card) {
         </template>
       </section>
     </section>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

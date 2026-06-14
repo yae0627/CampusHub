@@ -1,31 +1,46 @@
 <template>
   <router-view />
   <ToastNotification />
+  <Toast />
+  <ConfirmModal />
 </template>
 
 <script setup>
-import { watch, onMounted } from "vue";
-import { useAuth } from "./composables/useAuth";
+import { watch, onMounted, onUnmounted } from "vue";
+import { useRouter } from "vue-router";
 import { connectWebSocket, disconnectWebSocket } from "./services/websocket";
-import { getAuthToken } from "./services/httpClient";
+import { getAuthToken, isLoggedIn } from "./services/httpClient";
+import { getConnectionLog, isConnected } from "./services/websocket";
+
+// 暴露调试接口到浏览器控制台
+window.__wsDebug = { getConnectionLog, isConnected };
 import ToastNotification from "./components/ToastNotification.vue";
+import Toast from "./components/Toast.vue";
+import ConfirmModal from "./components/ConfirmModal.vue";
 
-const { isLoggedIn } = useAuth();
+const router = useRouter();
 
-// 登录状态变化时自动连接/断开 WebSocket
-watch(isLoggedIn, (loggedIn) => {
-  if (loggedIn) {
+let wsConnected = false;
+
+function maybeConnect() {
+  const hasToken = isLoggedIn();
+  if (hasToken && !wsConnected) {
     connectWebSocket(getAuthToken());
-  } else {
+    wsConnected = true;
+  } else if (!hasToken && wsConnected) {
     disconnectWebSocket();
+    wsConnected = false;
   }
-});
+}
 
-// 页面加载时如果已登录则建立连接
-onMounted(() => {
-  if (isLoggedIn.value) {
-    connectWebSocket(getAuthToken());
-  }
+// 每次路由跳转后检查 token 状态
+const unguard = router.afterEach(() => maybeConnect());
+
+onMounted(() => maybeConnect());
+
+onUnmounted(() => {
+  unguard();
+  disconnectWebSocket();
 });
 </script>
 

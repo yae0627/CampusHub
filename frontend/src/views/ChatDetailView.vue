@@ -1,10 +1,14 @@
 <script setup>
-import { ref, computed, onMounted, onUpdated, watch } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import PageHeader from "../components/PageHeader.vue";
-import { Undo, Delete } from "@icon-park/vue-next";
-import BackFloating from "../components/BackFloating.vue";
+import { Undo, Delete, AddPicture } from "@icon-park/vue-next";
+import PageLayout from "../components/PageLayout.vue";
 import { useAuth } from "../composables/useAuth";
+import { useDialog } from "../composables/useDialog";
+import { uploadImage } from "../services/imageApi";
+
+const { toast, confirm } = useDialog();
 import messageApi from "../services/messageApi";
 
 // ===== 路由和用户认证 =====
@@ -13,44 +17,101 @@ const route = useRoute();
 const { isLoggedIn, userProfile } = useAuth();
 
 // ===== 数据状态 =====
+const PAGE_SIZE = 20;
+
 const messages = ref([]);
 const messageContent = ref("");
 const loading = ref(false);
 const error = ref(null);
 const showMoreOptions = ref(false);
 const messagesContainer = ref(null);
+const conversationId = ref(null);
+const participantName = ref("聊天");
+const uploadingImage = ref(false);
+const fileInput = ref(null);
+
+const IMG_RE = /\[img:(.+?)]/g;
+
+function parseContent(text) {
+  if (!text) return [];
+  const parts = [];
+  let last = 0;
+  let match;
+  while ((match = IMG_RE.exec(text)) !== null) {
+    if (match.index > last) {
+      parts.push({ type: "text", text: text.slice(last, match.index) });
+    }
+    parts.push({ type: "image", url: match[1] });
+    last = IMG_RE.lastIndex;
+  }
+  if (last < text.length) {
+    parts.push({ type: "text", text: text.slice(last) });
+  }
+  return parts;
+}
+
+async function handlePickImage() {
+  fileInput.value?.click();
+}
+
+async function handleImageSelected(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    uploadingImage.value = true;
+    const base64 = await readAsBase64(file);
+    const res = await uploadImage(file.name, file.type, file.size, base64);
+    const url = res?.data?.url;
+    if (url) {
+      messageContent.value += `[img:${url}]`;
+    }
+  } catch (err) {
+    toast("图片上传失败", "error");
+  } finally {
+    uploadingImage.value = false;
+    e.target.value = "";
+  }
+}
+
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function getImageUrl(imageId) {
+  return `/api/images/${imageId}`;
+}
+const currentPage = ref(0);
+const hasMore = ref(false);
+const isLoadingMore = ref(false);
 
 // ===== 计算属性 =====
 const participantId = computed(() => route.params.participantId);
-const participantName = computed(() => {
-  // 从第一条消息中获取对方的名字
-  if (messages.value.length > 0) {
-    const userId = userProfile.userId || "";
-    const otherUserMessage = messages.value.find(
-      (msg) => msg.senderId !== userId,
-    );
-    if (otherUserMessage) {
-      return otherUserMessage.senderName;
-    }
-  }
-  return "聊天";
-});
+const currentUserId = computed(() => String(userProfile?.userId ?? ""));
 
 // ===== 辅助函数 =====
+function isOwnMessage(msg) {
+  return String(msg.senderId) === currentUserId.value;
+}
+
 function isMessageRecalled(message) {
-  // 撤回：双方都看不到消息
   return message.isRecalled === true;
 }
 
 function isMessageDeletedByMe(message) {
-  // 删除：仅当前用户看不到消息
   if (!message.deletedByUserIds) return false;
-  return message.deletedByUserIds.includes(userProfile.userId);
+  return message.deletedByUserIds.includes(Number(currentUserId.value));
 }
+
 function formatTime(dateStr) {
+  if (!dateStr) return "";
   const date = new Date(dateStr);
-  // 使用固定的系统参考时间来计算相对时间（与模拟数据的时间相同）
-  const now = new Date("2026-05-22T16:00:00Z");
+  if (isNaN(date.getTime())) return "";
+  const now = new Date();
   const diffMs = now - date;
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
@@ -61,7 +122,6 @@ function formatTime(dateStr) {
   if (diffHours < 24) return `${diffHours}小时前`;
   if (diffDays < 7) return `${diffDays}天前`;
 
-  // 显示日期时间
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   const hours = String(date.getHours()).padStart(2, "0");
@@ -72,40 +132,98 @@ function formatTime(dateStr) {
 function canRecallMessage(message) {
   // 检查是否在发送后2分钟内
   const now = new Date();
-  const createdTime = new Date(message.createdDate);
+  const createdTime = new Date(message.sendTime);
   const diffMs = now - createdTime;
   const twoMinutesMs = 2 * 60 * 1000;
   return diffMs < twoMinutesMs;
 }
 
-async function fetchMessages() {
+async function fetchInitialMessages() {
   if (!isLoggedIn.value || !participantId.value) return;
+  if (participantId.value === currentUserId.value) {
+    error.value = "不能与自己聊天";
+    loading.value = false;
+    return;
+  }
 
   try {
     loading.value = true;
     error.value = null;
-    const response = await messageApi.getConversationMessages(
-      participantId.value,
-    );
-    messages.value = response.data?.messages || [];
 
-    // 自动滚动到底部
-    setTimeout(() => scrollToBottom(), 0);
+    const convRes = await messageApi.getOrCreateConversation(participantId.value);
+    const conv = convRes?.data;
+    conversationId.value = conv.conversationId;
+    participantName.value = conv.participantName || "聊天";
 
-    // 标记会话所有消息为已读（独立 try-catch，失败不影响消息显示）
-    const conversationId = response.data?.conversationId;
-    if (conversationId) {
-      try {
-        await messageApi.markConversationAsRead(conversationId);
-      } catch (e) {
-        console.warn("标记消息已读失败", e);
-      }
+    // 加载第一页（最新 20 条，后端 DESC）
+    const response = await messageApi.getConversationMessages(conv.conversationId, { pageNum: 1, pageSize: PAGE_SIZE });
+    const items = response.data?.items || [];
+    const total = response.data?.total || 0;
+
+    // 反转数组：后端返回最新→最旧，反转为最旧→最新用于显示
+    messages.value = [...items].reverse();
+    currentPage.value = 1;
+    hasMore.value = currentPage.value * PAGE_SIZE < total;
+
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          if (messagesContainer.value) {
+            messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+          }
+        }, 100);
+      });
+    });
+
+    try {
+      await messageApi.markConversationAsRead(conversationId.value);
+    } catch (e) {
+      console.warn("标记消息已读失败", e);
     }
   } catch (err) {
     error.value = err.message || "加载消息失败";
     console.error("Failed to fetch messages:", err);
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadMoreMessages() {
+  if (isLoadingMore.value || !hasMore.value || !conversationId.value) return;
+
+  try {
+    isLoadingMore.value = true;
+    const nextPage = currentPage.value + 1;
+    const response = await messageApi.getConversationMessages(conversationId.value, { pageNum: nextPage, pageSize: PAGE_SIZE });
+    const items = response.data?.items || [];
+    const total = response.data?.total || 0;
+
+    // 后端返回 DESC，反转为 ASC 后插入到数组头部
+    const olderMessages = [...items].reverse();
+    const prevHeight = messagesContainer.value?.scrollHeight || 0;
+    messages.value = [...olderMessages, ...messages.value];
+    currentPage.value = nextPage;
+    hasMore.value = currentPage.value * PAGE_SIZE < total;
+
+    // 保持滚动位置
+    requestAnimationFrame(() => {
+      if (messagesContainer.value) {
+        messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight - prevHeight;
+      }
+    });
+  } catch (err) {
+    console.error("加载历史消息失败:", err);
+  } finally {
+    isLoadingMore.value = false;
+  }
+}
+
+function onScroll() {
+  const el = messagesContainer.value;
+  if (!el) return;
+  if (el.scrollTop <= 5 && hasMore.value) {
+    loadMoreMessages();
   }
 }
 
@@ -118,8 +236,12 @@ async function sendMessage() {
     error.value = null;
     await messageApi.sendMessage(participantId.value, content);
     messageContent.value = "";
-    // 重新加载消息列表
-    await fetchMessages();
+    // 重置输入框高度
+    const el = document.querySelector(".message-input");
+    if (el) el.style.height = "";
+    // 重新加载第一页
+    await fetchInitialMessages();
+    scrollToBottom();
   } catch (err) {
     error.value = err.message || "发送消息失败";
     console.error("Failed to send message:", err);
@@ -129,52 +251,62 @@ async function sendMessage() {
 }
 
 async function handleDeleteMessage(message) {
-  if (confirm("确定要删除这条消息吗？")) {
-    try {
-      await messageApi.deleteMessage(message.messageId);
-      await fetchMessages();
-    } catch (err) {
-      error.value = err.message || "删除消息失败";
-      console.error("Failed to delete message:", err);
-    }
+  const ok = await confirm("确定要删除这条消息吗？", { title: "删除消息", danger: true });
+  if (!ok) return;
+  try {
+    await messageApi.deleteMessage(message.messageId);
+    await fetchInitialMessages();
+  } catch (err) {
+    error.value = err.message || "删除消息失败";
+    console.error("Failed to delete message:", err);
   }
 }
 
 async function handleRecallMessage(message) {
   if (!canRecallMessage(message)) {
-    alert("消息发送超过2分钟，无法撤回");
+    toast("消息发送超过2分钟，无法撤回", "warning");
     return;
   }
 
-  if (confirm("确定要撤回这条消息吗？")) {
-    try {
-      await messageApi.recallMessage(message.messageId);
-      await fetchMessages();
-    } catch (err) {
-      error.value = err.message || "撤回消息失败";
-      console.error("Failed to recall message:", err);
-    }
+  const ok2 = await confirm("确定要撤回这条消息吗？", { title: "撤回消息", danger: true });
+  if (!ok2) return;
+  try {
+    await messageApi.recallMessage(message.messageId);
+    await fetchInitialMessages();
+  } catch (err) {
+    error.value = err.message || "撤回消息失败";
+    console.error("Failed to recall message:", err);
   }
 }
 
 async function handleClearChat() {
-  if (confirm("确定要清空与这个用户的所有对话吗？此操作不可撤销。")) {
-    try {
-      // 清空本地消息数组
-      messages.value = [];
-      showMoreOptions.value = false;
-      // 实际项目中这里可能需要调用后端API
-    } catch (err) {
-      error.value = err.message || "清空对话失败";
-      console.error("Failed to clear chat:", err);
-    }
+  const ok3 = await confirm("确定要清空与这个用户的所有对话吗？此操作不可撤销。", { title: "清空对话", danger: true });
+  if (!ok3) return;
+  try {
+    messages.value = [];
+    showMoreOptions.value = false;
+  } catch (err) {
+    error.value = err.message || "清空对话失败";
+    console.error("Failed to clear chat:", err);
   }
 }
 
+function autoResize(e) {
+  const el = e.target;
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 150) + "px";
+}
+
 function scrollToBottom() {
-  if (messagesContainer.value) {
-    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
-  }
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (messagesContainer.value) {
+          messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+        }
+      }, 100);
+    });
+  });
 }
 
 function goBack() {
@@ -183,24 +315,17 @@ function goBack() {
 
 // ===== 生命周期 =====
 onMounted(() => {
-  fetchMessages();
-});
-
-// 消息更新后自动滚动到底部
-onUpdated(() => {
-  scrollToBottom();
+  fetchInitialMessages();
 });
 
 // 参与者改变时重新加载
 watch(participantId, () => {
-  fetchMessages();
+  fetchInitialMessages();
 });
 </script>
 
 <template>
-  <div class="chat-detail-container">
-    <!-- 顶部导航 -->
-    <BackFloating to="/messages" />
+  <PageLayout to="/messages">
     <PageHeader
       :title="participantName"
       :showSearch="false"
@@ -219,22 +344,18 @@ watch(participantId, () => {
       </template>
     </PageHeader>
 
-    <!-- 错误状态 -->
     <div v-if="error" class="error-state">
       <p>{{ error }}</p>
-      <button @click="fetchMessages" class="btn-retry">重新加载</button>
+      <button @click="fetchInitialMessages" class="btn-retry">重新加载</button>
     </div>
 
-    <!-- 未登录状态 -->
     <div v-else-if="!isLoggedIn" class="not-logged-in">
       <p>请先登录</p>
       <router-link to="/auth" class="btn-primary">前往登录</router-link>
     </div>
 
-    <!-- 正常内容 -->
-    <div v-else class="chat-content">
-      <!-- 消息列表 -->
-      <div class="messages-area" ref="messagesContainer">
+    <div v-else class="chat-body">
+      <div class="messages-area" ref="messagesContainer" @scroll="onScroll">
         <div v-if="messages.length === 0" class="empty-messages">
           <p>暂无消息，开始聊天吧</p>
         </div>
@@ -243,19 +364,15 @@ watch(participantId, () => {
           :key="message.messageId"
           class="message-item"
           :class="{
-            'is-own': message.senderId === userProfile.userId,
+            'is-own': isOwnMessage(message),
             'is-recalled': isMessageRecalled(message),
             'is-deleted-by-me': isMessageDeletedByMe(message),
           }"
-          :data-sender="message.senderId"
-          :data-user="userProfile.userId"
         >
-          <!-- 被撤回的消息 - 显示提示行 -->
           <div v-if="isMessageRecalled(message)" class="message-status-line">
             <span class="status-text">消息已撤回</span>
           </div>
 
-          <!-- 被当前用户删除的消息 - 显示提示行 -->
           <div
             v-else-if="isMessageDeletedByMe(message)"
             class="message-status-line"
@@ -263,58 +380,62 @@ watch(participantId, () => {
             <span class="status-text">消息已删除</span>
           </div>
 
-          <!-- 正常消息 -->
           <div v-else class="message-wrapper">
-            <!-- 头像和基本信息 -->
             <div class="message-header">
               <span class="sender-name">{{ message.senderName }}</span>
-              <span class="message-time">{{
-                formatTime(message.createdDate)
-              }}</span>
+              <span class="message-time">{{ formatTime(message.sendTime) }}</span>
             </div>
-
-            <!-- 消息内容 -->
             <div class="message-bubble">
-              <span>{{ message.content }}</span>
+              <template v-for="(part, pi) in parseContent(message.content)" :key="pi">
+                <span v-if="part.type === 'text'">{{ part.text }}</span>
+                <img
+                  v-else-if="part.type === 'image'"
+                  :src="part.url"
+                  class="msg-image"
+                  @click.stop=""
+                />
+              </template>
             </div>
-
-            <!-- 消息操作（仅自己的消息） -->
-            <div
-              v-if="message.senderId === userProfile.userId"
-              class="message-actions"
-            >
+            <div v-if="isOwnMessage(message)" class="message-actions">
               <button
                 @click="handleRecallMessage(message)"
                 :disabled="!canRecallMessage(message)"
-                :title="
-                  canRecallMessage(message)
-                    ? '撤回消息'
-                    : '消息超过2分钟无法撤回'
-                "
                 class="action-button"
               >
-                <Undo size="12" style="vertical-align: middle; transform: translateY(2.5px)" /> 撤回
+                <Undo size="12" /> 撤回
               </button>
-              <button
-                @click="handleDeleteMessage(message)"
-                title="删除消息"
-                class="action-button"
-              >
-                <Delete size="12" style="vertical-align: middle; transform: translateY(2.5px)" /> 删除
+              <button @click="handleDeleteMessage(message)" class="action-button">
+                <Delete size="12" /> 删除
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 输入区域 -->
       <div class="input-area">
         <div class="input-wrapper">
+          <button
+            class="image-pick-btn"
+            :disabled="uploadingImage"
+            @click="handlePickImage"
+            title="发送图片"
+          >
+            <AddPicture size="20" />
+          </button>
+          <input
+            ref="fileInput"
+            type="file"
+            accept="image/*"
+            hidden
+            @change="handleImageSelected"
+          />
           <textarea
             v-model="messageContent"
             @keydown.enter.ctrl="sendMessage"
+            @input="autoResize"
             placeholder="输入消息... (Ctrl+Enter 发送)"
             class="message-input"
+            rows="1"
           ></textarea>
           <button
             @click="sendMessage"
@@ -324,22 +445,12 @@ watch(participantId, () => {
             发送
           </button>
         </div>
-        <div class="input-tip">Ctrl+Enter 快速发送</div>
       </div>
     </div>
-  </div>
+  </PageLayout>
 </template>
 
 <style scoped>
-.chat-detail-container {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
-}
-
 /* ===== 顶部导航 ===== */
 :deep(.page-header) {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -391,12 +502,15 @@ watch(participantId, () => {
   background-color: #f5f5f5;
 }
 
-/* ===== 内容区 ===== */
-.chat-content {
+/* ===== 聊天主体 ===== */
+.chat-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  flex: 1;
   overflow: hidden;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
 }
 
 .error-state,
@@ -435,12 +549,12 @@ watch(participantId, () => {
 /* ===== 消息区域 ===== */
 .messages-area {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 20px;
+  padding: 16px 20px 120px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  scroll-behavior: smooth;
+  gap: 14px;
 }
 
 .messages-area::-webkit-scrollbar {
@@ -625,47 +739,57 @@ watch(participantId, () => {
 
 /* ===== 输入区域 ===== */
 .input-area {
-  padding: 16px 20px;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 10px 16px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
   background: white;
   border-top: 1px solid #e0e0e0;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+  z-index: 100;
 }
 
 .input-wrapper {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: flex-end;
 }
 
 .message-input {
   flex: 1;
-  padding: 12px 16px;
+  padding: 10px 14px;
   border: 1px solid #ddd;
-  border-radius: 8px;
+  border-radius: 12px;
   font-size: 14px;
   font-family: inherit;
   resize: none;
-  max-height: 120px;
-  transition: border-color 0.2s;
+  outline: none;
+  line-height: 1.5;
+  min-height: 40px;
+  max-height: 150px;
 }
 
 .message-input:focus {
-  outline: none;
   border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+}
+
+.message-input:focus-visible {
+  outline: none;
 }
 
 .send-button {
-  padding: 12px 24px;
+  flex-shrink: 0;
+  padding: 8px 20px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   border: none;
-  border-radius: 8px;
+  border-radius: 20px;
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
   transition: opacity 0.2s;
-  white-space: nowrap;
 }
 
 .send-button:hover:not(:disabled) {
@@ -677,10 +801,31 @@ watch(participantId, () => {
   cursor: not-allowed;
 }
 
-.input-tip {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #999;
+.image-pick-btn {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #ddd;
+  border-radius: 20px;
+  background: var(--bg-soft);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-soft);
+  transition: all 0.2s;
+}
+
+.image-pick-btn:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.msg-image {
+  max-width: 200px;
+  max-height: 200px;
+  border-radius: 8px;
+  cursor: pointer;
+  object-fit: contain;
 }
 
 /* ===== 响应式设计 ===== */

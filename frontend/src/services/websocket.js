@@ -4,18 +4,41 @@ import { getAuthToken } from "./httpClient";
 
 let stompClient = null;
 let subscriptions = {};
-let reconnectTimer = null;
+let connectionLog = [];
 const listeners = new Set();
+
+function log(msg, type = "info") {
+  const entry = `[WS] ${msg}`;
+  connectionLog.push(entry);
+  if (connectionLog.length > 50) connectionLog.shift();
+  if (type === "error") console.error(entry);
+  else console.log(entry);
+}
 
 /**
  * 建立 WebSocket 连接并订阅通知与未读数。
  * @param {string} token JWT token
  */
 export function connectWebSocket(token) {
-  if (stompClient && stompClient.active) return;
-
   const resolvedToken = token || getAuthToken();
-  if (!resolvedToken) return;
+  if (!resolvedToken) {
+    log("无 token，跳过连接");
+    return;
+  }
+
+  // 如果已有活跃连接，不重复连接
+  if (stompClient?.active) {
+    log("已有活跃连接，跳过");
+    return;
+  }
+
+  // 清理旧客户端
+  if (stompClient) {
+    try { stompClient.deactivate(); } catch {}
+    stompClient = null;
+  }
+
+  log("正在连接 WebSocket...");
 
   const socket = new SockJS("/ws");
   stompClient = new Client({
@@ -26,23 +49,44 @@ export function connectWebSocket(token) {
     reconnectDelay: 5000,
     heartbeatIncoming: 10000,
     heartbeatOutgoing: 10000,
+    debug: (str) => {
+      if (str.includes("ERROR") || str.includes("error")) {
+        log(`STOMP: ${str}`, "error");
+      }
+    },
     onConnect: () => {
-      console.log("[WebSocket] 已连接");
+      log("WebSocket 已连接，开始订阅");
 
-      // 订阅通知推送
+      // 订阅通知（/user 前缀由 UserDestinationResolver 处理）
       subscriptions.notifications = stompClient.subscribe(
         "/user/queue/notifications",
         (message) => {
           try {
             const notification = JSON.parse(message.body);
+            log(`收到通知: ${notification.type} - ${notification.title}`);
             notifyListeners({ type: "notification", data: notification });
           } catch (e) {
-            console.error("[WebSocket] 通知解析失败", e);
+            log(`通知解析失败: ${e.message}`, "error");
           }
         },
       );
 
-      // 订阅未读数推送
+      // 订阅实时消息
+      subscriptions.messages = stompClient.subscribe(
+        "/user/queue/messages",
+        (message) => {
+          try {
+            const data = JSON.parse(message.body);
+            if (data.isRecalled) return; // 撤回不弹 toast
+            log(`收到消息: from ${data.senderName || data.senderId}`);
+            notifyListeners({ type: "new-message", data });
+          } catch (e) {
+            log(`消息解析失败: ${e.message}`, "error");
+          }
+        },
+      );
+
+      // 订阅未读数
       subscriptions.unreadCount = stompClient.subscribe(
         "/user/queue/unread-count",
         (message) => {
@@ -50,16 +94,21 @@ export function connectWebSocket(token) {
             const payload = JSON.parse(message.body);
             notifyListeners({ type: "unread-count", data: payload });
           } catch (e) {
-            console.error("[WebSocket] 未读数解析失败", e);
+            log(`未读数解析失败: ${e.message}`, "error");
           }
         },
       );
+
+      log("所有订阅已完成");
     },
     onDisconnect: () => {
-      console.log("[WebSocket] 已断开");
+      log("WebSocket 已断开，将自动重连");
     },
     onStompError: (frame) => {
-      console.error("[WebSocket] STOMP 错误", frame.headers["message"]);
+      log(`STOMP 错误: ${frame.headers?.["message"] || "未知错误"}`, "error");
+    },
+    onWebSocketClose: () => {
+      log("WebSocket 连接关闭");
     },
   });
 
@@ -70,21 +119,30 @@ export function connectWebSocket(token) {
  * 断开 WebSocket 连接。
  */
 export function disconnectWebSocket() {
+  log("主动断开 WebSocket");
   if (stompClient) {
     stompClient.deactivate();
     stompClient = null;
   }
   subscriptions = {};
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
+}
+
+/**
+ * 获取连接日志（调试用）。
+ */
+export function getConnectionLog() {
+  return [...connectionLog];
+}
+
+/**
+ * 检查是否已连接。
+ */
+export function isConnected() {
+  return stompClient?.active === true;
 }
 
 /**
  * 注册消息监听器。
- * @param {Function} callback 收到消息时的回调
- * @returns {Function} 取消注册的函数
  */
 export function onWebSocketMessage(callback) {
   listeners.add(callback);
@@ -96,7 +154,7 @@ function notifyListeners(payload) {
     try {
       cb(payload);
     } catch (e) {
-      console.error("[WebSocket] 回调执行失败", e);
+      log(`回调执行失败: ${e.message}`, "error");
     }
   });
 }

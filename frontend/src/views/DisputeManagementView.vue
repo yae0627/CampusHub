@@ -9,6 +9,10 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { Caution, Search, BalanceTwo } from "@icon-park/vue-next";
+import { useDialog } from "../composables/useDialog";
+
+const { toast, confirm } = useDialog();
+
 import {
   getDisputeList,
   getReportList,
@@ -113,13 +117,13 @@ async function handleAdjudicate() {
       await adjudicateReport(item.reportId, decision, "");
     }
 
-    window.alert("操作成功");
+    toast("操作成功", "success");
     showConfirmModal.value = false;
     confirmAction.value = null;
     closeDetail();
     await fetchData();
   } catch (err) {
-    window.alert("操作失败");
+    toast("操作失败", "error");
     showConfirmModal.value = false;
   }
 }

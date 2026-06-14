@@ -7,7 +7,8 @@
 -->
 
 <script setup>
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
+import ImageUploader from "../components/ImageUploader.vue";
 import { usePublish } from "../composables/usePublish";
 import { getCampusOptions } from "../utils/campusConverter";
 
@@ -21,6 +22,7 @@ const {
   selectedCampus,
   selectedTags,
   needApproval,
+  imageIds,
   loading,
   error,
   feedback,
@@ -33,8 +35,7 @@ const campusOptions = getCampusOptions();
 </script>
 
 <template>
-  <main class="design-page">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
     <section class="design-shell">
       <section class="glass-card">
         <h1 class="design-title">
@@ -181,6 +182,12 @@ const campusOptions = getCampusOptions();
           </template>
         </div>
 
+        <!-- 图片上传 -->
+        <div class="form-item" style="margin-top: 12px">
+          <label class="form-label">图片（可选）</label>
+          <ImageUploader v-model="imageIds" />
+        </div>
+
         <!-- 提交按钮 -->
         <button
           class="primary-button"
@@ -192,7 +199,7 @@ const campusOptions = getCampusOptions();
         </button>
       </section>
     </section>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

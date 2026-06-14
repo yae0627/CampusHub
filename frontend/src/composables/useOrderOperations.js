@@ -14,7 +14,18 @@ export function useOrderOperations() {
   const error = ref(null);
   const submitLocked = ref(false);
 
-  const status = computed(() => orderDetail.value?.status || "进行中");
+  const ORDER_STATUS_MAP = {
+    IN_PROGRESS: "进行中",
+    PENDING_REVIEW: "待评价",
+    COMPLETED: "已完成",
+    CANCELED: "已取消",
+    IN_DISPUTE: "纠纷中",
+  };
+
+  const status = computed(() => {
+    const raw = orderDetail.value?.status;
+    return ORDER_STATUS_MAP[raw] || raw || "进行中";
+  });
 
   const statusClass = computed(() => {
     const map = {
@@ -23,7 +34,6 @@ export function useOrderOperations() {
       已完成: "badge--done",
       已取消: "badge--cancel",
       纠纷中: "badge--cancel",
-      发起纠纷: "badge--cancel",
     };
     return map[status.value] || "";
   });
@@ -78,7 +88,7 @@ export function useOrderOperations() {
       await cancelOrderApi(orderDetail.value.orderId);
       orderDetail.value.myCancel = true;
       if (orderDetail.value.peerCancel) {
-        orderDetail.value.status = "已取消";
+        orderDetail.value.status = "CANCELED";
       }
       return true;
     } catch (err) {
@@ -96,7 +106,7 @@ export function useOrderOperations() {
       await completeOrderApi(orderDetail.value.orderId);
       orderDetail.value.myComplete = true;
       if (orderDetail.value.peerComplete) {
-        orderDetail.value.status = "待评价";
+        orderDetail.value.status = "PENDING_REVIEW";
       }
       return true;
     } catch (err) {

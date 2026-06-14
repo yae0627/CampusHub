@@ -1,11 +1,5 @@
 package com.campushub.campusbackend.infrastructure.seeding;
 
-import com.campushub.campusbackend.application.comment.dto.request.CreateCommentRequest;
-import com.campushub.campusbackend.application.comment.dto.response.CreateCommentResponse;
-import com.campushub.campusbackend.application.comment.service.CommentApplicationService;
-import com.campushub.campusbackend.application.content.dto.request.CreateInformationRequest;
-import com.campushub.campusbackend.application.content.dto.response.CreateInformationResponse;
-import com.campushub.campusbackend.application.content.service.ContentApplicationService;
 import com.campushub.campusbackend.application.user.dto.request.RegisterRequest;
 import com.campushub.campusbackend.application.user.dto.response.RegisterResponse;
 import com.campushub.campusbackend.application.user.service.AuthApplicationService;
@@ -16,7 +10,6 @@ import com.campushub.campusbackend.domain.user.enums.Identity;
 import com.campushub.campusbackend.domain.user.enums.UserStatus;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
-import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -35,19 +28,13 @@ public class DatabaseSeeder {
     private final AuthApplicationService authService;
     private final UserRepository userRepository;
     private final CreditRepository creditRepository;
-    private final ContentApplicationService contentService;
-    private final CommentApplicationService commentService;
 
     public DatabaseSeeder(AuthApplicationService authService,
                           UserRepository userRepository,
-                          CreditRepository creditRepository,
-                          ContentApplicationService contentService,
-                          CommentApplicationService commentService) {
+                          CreditRepository creditRepository) {
         this.authService = authService;
         this.userRepository = userRepository;
         this.creditRepository = creditRepository;
-        this.contentService = contentService;
-        this.commentService = commentService;
     }
 
     // ==================== 用户 ====================
@@ -79,96 +66,6 @@ public class DatabaseSeeder {
                 data.poorUserId, data.adminUserId);
 
         return data;
-    }
-
-    // ==================== 资讯 + 评论 ====================
-
-    /**
-     * 发布 3 条资讯并附加评论，覆盖：
-     * <ul>
-     *   <li>对内容本身评论（顶级评论）</li>
-     *   <li>对评论进行评论（回复）</li>
-     *   <li>不同标签的资讯（CAMPUS_NEWS, ACTIVITY_NOTICE, LEARNING_MATERIAL）</li>
-     * </ul>
-     */
-    public void seedContent(SeedDataSet data) {
-        // 1. PremiumUser 发布校园活动通知
-        CreateInformationRequest info1 = new CreateInformationRequest();
-        info1.setTitle("校园文化节活动通知");
-        info1.setDescription("本学期校园文化节将于6月15日（周日）在图书馆前广场举行。"
-                + "届时将有社团展演、美食摊位、趣味游戏等活动，欢迎全校师生参加！"
-                + "参加者请提前在系统中报名。");
-        info1.setTags(List.of("CAMPUS_NEWS", "ACTIVITY_NOTICE"));
-
-        CreateInformationResponse res1 = contentService.publishInformation(data.premiumUserId, info1);
-        data.infoCampusEventId = res1.getContentId();
-        log.info("资讯1已创建: id={}, title={}", data.infoCampusEventId, res1.getTitle());
-
-        // --- 评论：NormalUserB 顶级评论 → PremiumUser 回复 ---
-        CreateCommentRequest c1 = new CreateCommentRequest();
-        c1.setTargetId(data.infoCampusEventId);
-        c1.setTargetType("CONTENT");
-        c1.setText("活动很有意义，一定参加！期待美食摊位 🎉");
-
-        CreateCommentResponse cr1 = commentService.createComment(data.normalUserIdB, c1);
-        data.commentOnEventId = cr1.getCommentId();
-
-        CreateCommentRequest reply1 = new CreateCommentRequest();
-        reply1.setTargetId(data.infoCampusEventId);
-        reply1.setTargetType("CONTENT");
-        reply1.setParentCommentId(data.commentOnEventId);
-        reply1.setText("欢迎参加！记得提前在系统报名哦，前100名还有小礼品。");
-
-        CreateCommentResponse crReply = commentService.createComment(data.premiumUserId, reply1);
-        data.replyToEventId = crReply.getCommentId();
-
-        // --- 评论：NormalUserA 另一条顶级评论 ---
-        CreateCommentRequest c2 = new CreateCommentRequest();
-        c2.setTargetId(data.infoCampusEventId);
-        c2.setTargetType("CONTENT");
-        c2.setText("请问还需要志愿者吗？我可以帮忙布置场地。");
-
-        CreateCommentResponse cr2 = commentService.createComment(data.normalUserIdA, c2);
-        data.commentVolunteerId = cr2.getCommentId();
-
-        log.info("资讯1评论完成: topLevel={}, reply={}, volunteer={}",
-                data.commentOnEventId, data.replyToEventId, data.commentVolunteerId);
-
-        // 2. NormalUserA 发布二手教材转让
-        CreateInformationRequest info2 = new CreateInformationRequest();
-        info2.setTitle("二手教材转让 - 计算机科学系列");
-        info2.setDescription("毕业清仓，数据结构（严蔚敏版）、操作系统概念、计算机网络自顶向下，"
-                + "三本打包50元，保存完好，有少量笔记。有意者私聊。");
-        info2.setTags(List.of("LEARNING_MATERIAL"));
-
-        CreateInformationResponse res2 = contentService.publishInformation(data.normalUserIdA, info2);
-        data.infoTextbookId = res2.getContentId();
-        log.info("资讯2已创建: id={}, title={}", data.infoTextbookId, res2.getTitle());
-
-        // --- 评论：PremiumUser 询问 ---
-        CreateCommentRequest c3 = new CreateCommentRequest();
-        c3.setTargetId(data.infoTextbookId);
-        c3.setTargetType("CONTENT");
-        c3.setText("数据结构那本还在吗？我想单独买这一本。");
-
-        CreateCommentResponse cr3 = commentService.createComment(data.premiumUserId, c3);
-        data.commentOnTextbookId = cr3.getCommentId();
-
-        log.info("资讯2评论完成: comment={}", data.commentOnTextbookId);
-
-        // 3. AdminUser 发布官方通知（无评论，展示零评论的资讯）
-        CreateInformationRequest info3 = new CreateInformationRequest();
-        info3.setTitle("关于校园网络维护的通知");
-        info3.setDescription("接网络中心通知，6月12日凌晨2:00-6:00将进行核心交换机升级，"
-                + "届时校园网将中断约4小时，请各位师生提前做好准备。");
-        info3.setTags(List.of("CAMPUS_NEWS"));
-
-        CreateInformationResponse res3 = contentService.publishInformation(data.adminUserId, info3);
-        data.infoNetworkMaintenanceId = res3.getContentId();
-        log.info("资讯3已创建: id={}, title={}", data.infoNetworkMaintenanceId, res3.getTitle());
-
-        log.info("种子内容初始化完成: info1={}, info2={}, info3={}",
-                data.infoCampusEventId, data.infoTextbookId, data.infoNetworkMaintenanceId);
     }
 
     // ==================== 内部辅助 ====================

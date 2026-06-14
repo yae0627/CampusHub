@@ -13,6 +13,9 @@ import { toChineseStatus } from "@/utils/statusConverter";
 import { useRouter } from "vue-router";
 import { getUserList, updateUserStatus } from "@/services/adminApi";
 import { getUserMe } from "@/services/userApi";
+import { useDialog } from "../composables/useDialog";
+
+const { toast, confirm } = useDialog();
 
 const router = useRouter();
 
@@ -96,15 +99,15 @@ async function handleConfirm() {
   const { action, userId } = confirmAction.value;
   try {
     await updateUserStatus(userId, action);
-    window.alert("操作成功");
+    toast("操作成功", "success");
     confirmAction.value = null;
     await fetchUsers();
   } catch (err) {
     const message = err instanceof Error ? err.message : "操作失败";
     if (message.includes("该状态")) {
-      window.alert("操作失败，用户已处于该状态");
+      toast("操作失败，用户已处于该状态", "error");
     } else {
-      window.alert("操作失败");
+      toast("操作失败", "error");
     }
     confirmAction.value = null;
   }

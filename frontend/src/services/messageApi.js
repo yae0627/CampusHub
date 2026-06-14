@@ -70,6 +70,19 @@ export async function getUnreadNotificationCount() {
 }
 
 /**
+ * 获取或创建与参与者的会话（不存在则自动创建）
+ * @param {string|number} participantId - 参与者用户 ID
+ * @returns {Promise<{data: Object}>}
+ */
+export async function getOrCreateConversation(participantId) {
+  return requestJson("/api/conversations", {
+    method: "POST",
+    auth: true,
+    body: { participantId },
+  });
+}
+
+/**
  * 获取会话列表（私聊列表）
  * @param {{keyword?: string}} options - 搜索选项
  * @returns {Promise<{data: Array}>}
@@ -192,6 +205,7 @@ export default {
   markNotificationAsRead,
   markAllNotificationsAsRead,
   getUnreadNotificationCount,
+  getOrCreateConversation,
   getConversations,
   getConversationMessages,
   sendMessage,

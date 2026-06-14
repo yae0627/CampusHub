@@ -8,7 +8,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 export default defineConfig({
   plugins: [
     vue(),
-    vueDevTools(),
+    // vueDevTools(), // inspector 插件导致 SFC 编译 Invalid end tag
   ],
   resolve: {
     alias: {
@@ -26,6 +26,10 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
         ws: true,
+      },
+      '/localstorage': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
       },
     },
   },

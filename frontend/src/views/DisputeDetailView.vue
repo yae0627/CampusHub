@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import { useDisputeDetail } from "../composables/useDisputeDetail";
 import ImageGrid from "../components/ImageGrid.vue";
 import CommentSection from "../components/CommentSection.vue";
@@ -56,14 +56,11 @@ const goToDemand = (did) => router.push(`/demand/${did}`);
 </script>
 
 <template>
-  <main class="dispute-detail-page">
+  <PageLayout to="/disputes">
     <div v-if="loading" class="state-container">加载中...</div>
     <div v-else-if="error" class="state-container error">{{ error }}</div>
 
     <div v-else-if="dispute" class="view-container">
-      <header class="view-header">
-        <BackFloating to="/disputes" />
-      </header>
 
       <!-- 1. 顶部投票进度条 -->
       <section class="vote-summary glass-card">
@@ -212,7 +209,7 @@ const goToDemand = (did) => router.push(`/demand/${did}`);
         <CommentSection :targetId="dispute.disputeId" targetType="dispute" />
       </section>
     </div>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

@@ -13,12 +13,12 @@ import org.springframework.data.repository.query.Param;
 public interface SpringDataMessageJpaRepository extends JpaRepository<MessageJpaEntity, Long> {
 
     /**
-     * 分页查询会话消息（排除当前用户已软删除的），按发送时间正序。
+     * 分页查询会话消息（排除当前用户已软删除的），按发送时间倒序（最新在前）。
      */
     @Query("SELECT m FROM MessageJpaEntity m WHERE m.conversationId = :conversationId "
         + "AND NOT (m.senderId = :userId AND m.isDeletedBySender = true) "
         + "AND NOT (m.receiverId = :userId AND m.isDeletedByReceiver = true) "
-        + "ORDER BY m.sendTime ASC")
+        + "ORDER BY m.sendTime DESC")
     Page<MessageJpaEntity> findByConversationIdVisibleToUser(
         @Param("conversationId") Long conversationId,
         @Param("userId") Long userId,

@@ -22,9 +22,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        // 客户端订阅前缀（服务端 → 客户端推送）
-        registry.enableSimpleBroker("/topic", "/user");
-        // 点对点消息前缀
+        // 客户端订阅前缀（服务端 → 客户端推送），不含 /user 因为由 UserDestinationResolver 处理
+        registry.enableSimpleBroker("/topic", "/queue");
+        // 点对点消息前缀（convertAndSendToUser 使用）
         registry.setUserDestinationPrefix("/user");
         // 客户端发送前缀（客户端 → 服务端）
         registry.setApplicationDestinationPrefixes("/app");

@@ -1,5 +1,6 @@
 package com.campushub.campusbackend.application.communication.impl;
 
+import com.campushub.campusbackend.application.communication.dto.request.GetOrCreateConversationRequest;
 import com.campushub.campusbackend.application.communication.dto.response.ConversationResponse;
 import com.campushub.campusbackend.application.communication.dto.response.MessagePageResponse;
 import com.campushub.campusbackend.application.communication.dto.response.MessageResponse;
@@ -135,6 +136,33 @@ public class ConversationApplicationServiceImpl implements ConversationApplicati
             conversationId, currentUserId, count);
 
         pushUnreadCount(currentUserId);
+    }
+
+    @Override
+    @Transactional
+    public ConversationResponse getOrCreateConversation(Long currentUserId, GetOrCreateConversationRequest request) {
+        Long participantId = request.getParticipantId();
+        if (participantId == null || participantId.equals(currentUserId)) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "无效的参与者");
+        }
+
+        Conversation conversation = conversationRepository.findByUserIds(currentUserId, participantId)
+            .orElseGet(() -> {
+                Conversation c = Conversation.create(currentUserId, participantId);
+                conversationRepository.save(c);
+                return c;
+            });
+
+        User other = userRepository.findById(participantId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+
+        ConversationResponse response = new ConversationResponse();
+        response.setConversationId(conversation.getConversationId());
+        response.setParticipantId(participantId);
+        response.setParticipantName(other.getNickname());
+        response.setParticipantAvatar(other.getAvatarUrl());
+        response.setUnreadCount(0);
+        return response;
     }
 
     private void pushUnreadCount(Long userId) {

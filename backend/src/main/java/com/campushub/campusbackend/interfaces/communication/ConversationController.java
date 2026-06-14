@@ -1,6 +1,7 @@
 package com.campushub.campusbackend.interfaces.communication;
 
 import com.campushub.campusbackend.application.common.AuthContextService;
+import com.campushub.campusbackend.application.communication.dto.request.GetOrCreateConversationRequest;
 import com.campushub.campusbackend.application.communication.dto.response.ConversationResponse;
 import com.campushub.campusbackend.application.communication.dto.response.MessagePageResponse;
 import com.campushub.campusbackend.application.communication.service.ConversationApplicationService;
@@ -10,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -29,6 +32,17 @@ public class ConversationController {
                                    AuthContextService authContextService) {
         this.conversationService = conversationService;
         this.authContextService = authContextService;
+    }
+
+    /** 获取或创建与指定参与者的会话。 */
+    @PostMapping
+    public ResponseEntity<ApiResponse<ConversationResponse>> getOrCreateConversation(
+        @RequestBody GetOrCreateConversationRequest request,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        ConversationResponse response = conversationService.getOrCreateConversation(currentUserId, request);
+        return ResponseEntity.ok(ApiResponse.success("获取会话成功", response));
     }
 
     /** 获取会话列表。 */

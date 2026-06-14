@@ -57,8 +57,8 @@ export function useFavorites() {
 
       demandFavorites.value = items
         .filter((item) => {
-          const id = (item.contentId || item.id || "").toString();
-          return item.type === "demand" || id.startsWith("d-");
+          const ct = item.contentType || item.type || "";
+          return ct.toUpperCase() === "DEMAND";
         })
         .map((item) => mapDemandToCard(item))
         .filter(Boolean)
@@ -66,12 +66,8 @@ export function useFavorites() {
 
       infoFavorites.value = items
         .filter((item) => {
-          const id = (item.contentId || item.id || "").toString();
-          return (
-            item.type === "information" ||
-            item.type === "info" ||
-            id.startsWith("i-")
-          );
+          const ct = item.contentType || item.type || "";
+          return ct.toUpperCase() === "INFORMATION";
         })
         .map((item) => mapInformationToCard(item))
         .filter(Boolean)

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
+import { TransactionOrder, Level, BalanceTwo, Config, Comment } from "@icon-park/vue-next";
 import { onWebSocketMessage } from "../services/websocket";
 
 const router = useRouter();
@@ -11,16 +12,21 @@ const MAX_TOASTS = 5;
 const AUTO_DISMISS_MS = 5000;
 let unlisten = null;
 
-// 根据 MessageType 获取图标
-function getIcon(type) {
-  const icons = {
-    ORDER_NOTIFICATION: "📦",
-    CREDIT_NOTIFICATION: "💰",
-    CONFLICT_NOTIFICATION: "⚠️",
-    SYSTEM_NOTIFICATION: "📬",
-  };
-  return icons[type] || "📬";
-}
+const iconMap = {
+  ORDER_NOTIFICATION: TransactionOrder,
+  CREDIT_NOTIFICATION: Level,
+  CONFLICT_NOTIFICATION: BalanceTwo,
+  SYSTEM_NOTIFICATION: Config,
+  "new-message": Comment,
+};
+
+const typeColors = {
+  ORDER_NOTIFICATION: "#1890ff",
+  CREDIT_NOTIFICATION: "#faad14",
+  CONFLICT_NOTIFICATION: "#ff4d4f",
+  SYSTEM_NOTIFICATION: "#667eea",
+  "new-message": "#52c41a",
+};
 
 function addToast(notification) {
   const id = ++toastId;
@@ -64,7 +70,21 @@ function clearTimer(toast) {
 
 function handleClick(toast) {
   removeToast(toast.id);
-  router.push(`/notifications/${toast.notificationId}`);
+  if (toast.type === "new-message" && toast.notificationId) {
+    const curId = getCurrentUserId();
+    if (curId && String(toast.notificationId) === String(curId)) return;
+    router.push(`/messages/${toast.notificationId}`);
+  } else {
+    router.push(`/notifications/${toast.notificationId}`);
+  }
+}
+
+function getCurrentUserId() {
+  try {
+    const raw = localStorage.getItem("campushub_user");
+    if (!raw) return null;
+    return JSON.parse(raw).userId || null;
+  } catch { return null; }
 }
 
 function truncate(text, maxLen) {
@@ -74,8 +94,18 @@ function truncate(text, maxLen) {
 
 // 监听 WebSocket 推送
 unlisten = onWebSocketMessage((payload) => {
-  if (payload.type === "notification" && payload.data) {
-    addToast(payload.data);
+  if (payload.data) {
+    if (payload.type === "notification") {
+      addToast(payload.data);
+    } else if (payload.type === "new-message") {
+      // 新消息推送：转换为 toast 格式，notificationId 存发送者 ID 用于跳转
+      addToast({
+        notificationId: payload.data.senderId,
+        type: "new-message",
+        title: payload.data.senderName || "新消息",
+        content: payload.data.content || "",
+      });
+    }
   }
 });
 
@@ -93,9 +123,16 @@ onBeforeUnmount(() => {
           v-for="toast in toasts"
           :key="toast.id"
           class="toast-item"
+          :style="{ borderLeftColor: typeColors[toast.type] || '#667eea' }"
           @click="handleClick(toast)"
         >
-          <span class="toast-icon">{{ getIcon(toast.type) }}</span>
+          <span class="toast-icon">
+            <component
+              :is="iconMap[toast.type] || Config"
+              size="24"
+              :fill="typeColors[toast.type] || '#667eea'"
+            />
+          </span>
           <div class="toast-body">
             <span class="toast-title">{{ toast.title }}</span>
             <span class="toast-content">{{ toast.content }}</span>
@@ -149,10 +186,9 @@ onBeforeUnmount(() => {
 }
 
 .toast-icon {
-  font-size: 28px;
   flex-shrink: 0;
-  line-height: 1;
-  margin-top: 2px;
+  display: flex;
+  align-items: center;
 }
 
 .toast-body {

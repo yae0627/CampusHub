@@ -13,7 +13,7 @@
 import { onMounted, ref, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { Star, Caution } from "@icon-park/vue-next";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import ImageGrid from "../components/ImageGrid.vue";
 import CommentSection from "../components/CommentSection.vue";
 import { getDemandDetail, deleteDemand } from "@/services/contentApi";
@@ -28,6 +28,9 @@ import {
 } from "@/services/orderRequestApi";
 import { getCurrentUser } from "@/services/httpClient";
 import { useContentActions } from "../composables/useContentActions";
+import { useDialog } from "../composables/useDialog";
+
+const { toast, confirm } = useDialog();
 
 const router = useRouter();
 const route = useRoute();
@@ -128,21 +131,23 @@ async function handleTakeOrderConfirm() {
     const needApproval = demandDetail.value?.needApproval !== false;
 
     if (needApproval) {
-      const res = await createOrderRequest({ demandId: id });
-      window.alert(
+      const res = await createOrderRequest({ demandId: Number(id) });
+      toast(
         res?.data?.message ||
           res?.message ||
           "已发送接单请求，请等待发布方确认",
+        "success",
       );
     } else {
       const res = await createOrder({ demandId: id });
-      window.alert(
+      toast(
         res?.data?.message || res?.message || "接单成功，已生成订单",
+        "success",
       );
     }
     await fetchDetail();
   } catch (err) {
-    window.alert(err.message || "操作失败，请稍后重试");
+    toast(err.message || "操作失败，请稍后重试", "error");
   }
 }
 
@@ -151,10 +156,10 @@ async function handleCancelConfirm() {
   showCancelModal.value = false;
   try {
     await cancelOrderRequest(sentRequest.value.requestId);
-    window.alert("已取消接单请求");
+    toast("已取消接单请求", "success");
     sentRequest.value = null;
   } catch (err) {
-    window.alert(err.message || "取消失败");
+    toast(err.message || "取消失败", "error");
   }
 }
 
@@ -168,10 +173,10 @@ function handleActionButton() {
 
 function submitReport() {
   if (!reportReason.value.trim()) {
-    window.alert("请输入举报理由");
+    toast("请输入举报理由", "warning");
     return;
   }
-  window.alert("举报已提交，我们会尽快处理。");
+  toast("举报已提交，我们会尽快处理。", "info");
   reportVisible.value = false;
   reportReason.value = "";
 }
@@ -180,10 +185,10 @@ async function handleDeleteConfirm() {
   showDeleteConfirmModal.value = false;
   try {
     await deleteDemand(id);
-    window.alert("需求已成功删除");
+    toast("需求已成功删除", "success");
     router.push("/home");
   } catch (err) {
-    window.alert(err.message || "删除失败");
+    toast(err.message || "删除失败", "error");
   }
 }
 
@@ -191,7 +196,7 @@ async function openOrder() {
   if (associatedOrderId.value) {
     router.push(`/orders/${associatedOrderId.value}`);
   } else {
-    window.alert("未找到相关订单");
+    toast("未找到相关订单", "error");
   }
 }
 
@@ -203,34 +208,36 @@ async function openOrderRequests() {
     orderRequests.value = res?.data || res;
   } catch (err) {
     console.error("获取请求列表失败:", err);
-    window.alert("无法加载请求列表");
+    toast("无法加载请求列表", "error");
   } finally {
     requestsLoading.value = false;
   }
 }
 
 async function handleApprove(requestId) {
-  if (!window.confirm("确定要同意该接单请求并创建订单吗？")) return;
+  const ok = await confirm("确定要同意该接单请求并创建订单吗？", { title: "确认操作" });
+  if (!ok) return;
   try {
     await approveOrderRequest(requestId);
-    window.alert("已同意接单，订单已创建");
+    toast("已同意接单，订单已创建", "success");
     showRequestsModal.value = false;
     fetchDetail();
   } catch (err) {
-    window.alert(err.message || "操作失败");
+    toast(err.message || "操作失败", "error");
   }
 }
 
 async function handleReject(requestId) {
-  if (!window.confirm("确定要拒绝该请求吗？")) return;
+  const ok = await confirm("确定要拒绝该请求吗？", { title: "确认操作", danger: true });
+  if (!ok) return;
   try {
     await rejectOrderRequest(requestId);
-    window.alert("已拒绝该请求");
+    toast("已拒绝该请求", "success");
     orderRequests.value = orderRequests.value.filter(
       (r) => r.requestId !== requestId,
     );
   } catch (err) {
-    window.alert(err.message || "操作失败");
+    toast(err.message || "操作失败", "error");
   }
 }
 
@@ -240,8 +247,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="design-page">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
     <section class="design-shell">
       <!-- 加载状态 -->
       <section v-if="loading" class="glass-card loading-card">
@@ -617,7 +623,7 @@ onMounted(() => {
         </div>
       </div>
     </div>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

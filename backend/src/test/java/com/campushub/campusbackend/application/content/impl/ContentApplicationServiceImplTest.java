@@ -15,6 +15,7 @@ import com.campushub.campusbackend.domain.content.repository.ContentRepository;
 import com.campushub.campusbackend.domain.content.repository.FavoriteRepository;
 import com.campushub.campusbackend.domain.content.repository.InformationLikeRepository;
 import com.campushub.campusbackend.domain.image.repository.ImageRepository;
+import com.campushub.campusbackend.domain.order.repository.OrderRepository;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
 import com.campushub.campusbackend.support.TestDataFactory;
@@ -52,7 +53,7 @@ import static org.mockito.Mockito.*;
  * <p>
  * 依赖Mock：ContentRepository（内容数据访问）、FavoriteRepository（收藏关系）、
  * ImageRepository（图片管理）、UserRepository（用户信息）、InformationLikeRepository（点赞管理）、
- * ViewCountService（异步浏览量）。
+ * ViewCountService（异步浏览量）、OrderRepository（订单查询）。
  */
 @ExtendWith(MockitoExtension.class)
 class ContentApplicationServiceImplTest {
@@ -69,6 +70,8 @@ class ContentApplicationServiceImplTest {
     private InformationLikeRepository informationLikeRepository;
     @Mock
     private ViewCountService viewCountService;
+    @Mock
+    private OrderRepository orderRepository;
 
     @InjectMocks
     private ContentApplicationServiceImpl service;
