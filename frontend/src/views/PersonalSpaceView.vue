@@ -14,7 +14,7 @@
 <script setup>
 import { onMounted, ref, computed, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import ContentCard from "../components/ContentCard.vue";
 import OrderCard from "../components/OrderCard.vue";
 import PageHeader from "../components/PageHeader.vue";
@@ -120,12 +120,11 @@ async function fetchUserSpaceData() {
 
     favoriteList.value = (favoritesRes?.data?.items || [])
       .map((item) => {
-        const id = (item.contentId || item.id).toString();
-        // 简单判断类型：如果 id 以 d- 开头或 type 是 demand
-        const isDemand = id.startsWith("d-") || item.type === "demand";
-        const card = isDemand
-          ? mapDemandToCard(item, new Set())
-          : mapInformationToCard(item, new Set());
+        const ct = (item.contentType || item.type || "").toUpperCase();
+        const card =
+          ct === "DEMAND"
+            ? mapDemandToCard(item, new Set())
+            : mapInformationToCard(item, new Set());
         return card ? { ...card, favorite: true } : null;
       })
       .filter(Boolean);
@@ -195,8 +194,7 @@ watch(userId, () => {
 </script>
 
 <template>
-  <main class="design-page">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
     <section class="design-shell">
       <!-- 加载状态 -->
       <section v-if="loading" class="glass-card loading-state">
@@ -318,7 +316,7 @@ watch(userId, () => {
         </section>
       </template>
     </section>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

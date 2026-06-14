@@ -27,7 +27,7 @@ import {
   Level,
   Config,
 } from "@icon-park/vue-next";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import ArrowButton from "@/components/ArrowButton.vue";
 import AvatarSelector from "@/components/AvatarSelector.vue";
 
@@ -247,8 +247,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="profile-page">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
     <!-- 未登录提示 -->
     <section v-if="notLoggedIn" class="glass-card error-state">
       <div class="error-message">
@@ -613,7 +612,7 @@ onMounted(() => {
         </div>
       </Teleport>
     </template>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

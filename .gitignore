@@ -78,6 +78,7 @@ Thumbs.db
 
 # Local helper scripts
 claude-ds.bat
+CLAUDE.md
 
 # Keep placeholder files for empty directories
 !**/.gitkeep

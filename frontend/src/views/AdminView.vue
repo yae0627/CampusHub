@@ -9,7 +9,7 @@
 import { ref, computed } from "vue";
 import { useRoute } from "vue-router";
 import { Config, Peoples, BalanceTwo } from "@icon-park/vue-next";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import UserManagementView from "./UserManagementView.vue";
 import DisputeManagementView from "./DisputeManagementView.vue";
 
@@ -32,8 +32,7 @@ const tabTitle = computed(() => {
 </script>
 
 <template>
-  <main class="design-page">
-    <BackFloating to="/profile" />
+  <PageLayout to="/profile">
     <section class="design-shell">
       <!-- 管理导航栏 -->
       <nav class="admin-navbar">
@@ -66,7 +65,7 @@ const tabTitle = computed(() => {
         <DisputeManagementView v-show="activeTab === 'disputes'" />
       </div>
     </section>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

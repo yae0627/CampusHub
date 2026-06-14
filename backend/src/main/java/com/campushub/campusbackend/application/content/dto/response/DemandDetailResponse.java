@@ -24,6 +24,8 @@ public class DemandDetailResponse {
     private Long favoriteCount;
     private Long commentCount;
     private Boolean favorited;
+    private Boolean needApproval;
+    private Long orderId;
     private List<ImageItemResponse> images;
     private String demandStatus;
     private String contentStatus;
@@ -188,6 +190,22 @@ public class DemandDetailResponse {
 
     public void setFavorited(Boolean favorited) {
         this.favorited = favorited;
+    }
+
+    public Boolean getNeedApproval() {
+        return needApproval;
+    }
+
+    public void setNeedApproval(Boolean needApproval) {
+        this.needApproval = needApproval;
+    }
+
+    public Long getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(Long orderId) {
+        this.orderId = orderId;
     }
 }
 

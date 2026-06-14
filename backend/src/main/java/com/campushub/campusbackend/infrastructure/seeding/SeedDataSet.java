@@ -19,21 +19,4 @@ public class SeedDataSet {
     /** 管理员：Identity.ADMIN + CreditLevel.MEDIUM（80分）+ NORMAL */
     public Long adminUserId;
 
-    // === 资讯 ===
-    /** PremiumUser 发布的校园活动通知 */
-    public Long infoCampusEventId;
-    /** NormalUserA 发布的二手教材转让 */
-    public Long infoTextbookId;
-    /** AdminUser 发布的网络维护通知 */
-    public Long infoNetworkMaintenanceId;
-
-    // === 评论 ===
-    /** NormalUserB 对 infoCampusEvent 的顶级评论 */
-    public Long commentOnEventId;
-    /** PremiumUser 对 commentOnEvent 的回复 */
-    public Long replyToEventId;
-    /** NormalUserA 对 infoCampusEvent 的另一条顶级评论 */
-    public Long commentVolunteerId;
-    /** PremiumUser 对 infoTextbook 的顶级评论 */
-    public Long commentOnTextbookId;
 }

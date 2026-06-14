@@ -12,7 +12,7 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
@@ -206,8 +206,8 @@ function handleRegisterCancel() {
 </script>
 
 <template>
-  <main class="auth-page">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
+    <div class="auth-page">
     <section class="auth-shell">
       <div class="auth-card">
         <div class="auth-card__header">
@@ -379,12 +379,13 @@ function handleRegisterCancel() {
         </div>
       </div>
     </div>
-  </main>
+    </div>
+  </PageLayout>
 </template>
 
 <style scoped>
 .auth-page {
-  min-height: 100vh;
+  flex: 1;
   display: grid;
   place-items: center;
   padding: 24px;

@@ -1,6 +1,6 @@
 <script setup>
 import { useRouter } from "vue-router";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import DisputeCard from "../components/DisputeCard.vue";
 import SearchInput from "../components/SearchInput.vue";
 import { useDisputes } from "../composables/useDisputes";
@@ -19,8 +19,7 @@ const handleSearch = () => {
 </script>
 
 <template>
-  <main class="dispute-view">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
     <div class="view-container">
       <header class="view-header">
         <h1>纠纷中心</h1>
@@ -91,7 +90,7 @@ const handleSearch = () => {
         />
       </section>
     </div>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

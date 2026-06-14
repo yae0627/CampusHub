@@ -11,7 +11,7 @@
 import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ThumbsUp, Star, Caution } from "@icon-park/vue-next";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import ImageGrid from "../components/ImageGrid.vue";
 import CommentSection from "../components/CommentSection.vue";
 import {
@@ -21,6 +21,9 @@ import {
 import { getUserCredit } from "../services/creditApi";
 import { getCurrentUser } from "../services/httpClient";
 import { useContentActions } from "../composables/useContentActions";
+import { useDialog } from "../composables/useDialog";
+
+const { toast, confirm } = useDialog();
 
 const route = useRoute();
 const router = useRouter();
@@ -103,7 +106,7 @@ async function handleDeleteConfirm() {
     router.push("/directory");
   } catch (err) {
     console.error("删除资讯失败:", err);
-    window.alert("删除失败，请稍后重试");
+    toast("删除失败，请稍后重试", "error");
   }
 }
 
@@ -111,14 +114,14 @@ function submitReport() {
   if (!reportReason.value.trim()) {
     return;
   }
-  window.alert("举报已提交（调试）");
+  toast("举报已提交（调试）", "info");
   reportReason.value = "";
   reportVisible.value = false;
 }
 </script>
 
 <template>
-  <main class="design-page">
+  <PageLayout to="/home">
     <section class="design-shell">
       <!-- 加载状态 -->
       <div v-if="loading" class="loading-state">
@@ -133,7 +136,6 @@ function submitReport() {
 
       <!-- 内容详情 -->
       <section v-else-if="informationDetail" class="glass-card">
-        <BackFloating to="/home" />
         <h1 class="design-title">{{ informationDetail.title }}</h1>
         <p class="design-desc">
           作者：{{ informationDetail.authorName }} · 发布时间：{{
@@ -297,7 +299,7 @@ function submitReport() {
         </div>
       </div>
     </div>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

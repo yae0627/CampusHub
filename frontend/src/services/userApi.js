@@ -228,17 +228,7 @@ export async function getUserFavorites(userId, params = {}) {
   if (!id) {
     throw new Error("无法获取用户收藏列表。请先登录后重试。");
   }
-  const queryParams = { ...params, userId: id };
-  const query = new URLSearchParams();
-
-  Object.entries(queryParams).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== "") {
-      query.append(key, String(value));
-    }
-  });
-
-  const queryString = query.toString() ? `?${query.toString()}` : "";
-  return requestJson(`/api/users/${id}/favorites${queryString}`, {
+  return requestJson(`/api/users/${id}/favorites${toQueryString(params)}`, {
     method: "GET",
     auth: true,
   });

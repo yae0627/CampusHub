@@ -165,7 +165,10 @@ public class CreditUpdateApplicationServiceImpl implements CreditUpdateApplicati
                 logger.warn("信用变化量为 null，跳过更新: userId={}", userId);
                 return;
             }
-            
+
+            // 保留一位小数，避免浮点运算产生多余尾数
+            changeAmount = Math.round(changeAmount * 10.0) / 10.0;
+
             // 获取或创建用户信用记录
             Credit credit = creditRepository.findByUserId(userId)
                 .orElseGet(() -> {

@@ -9,12 +9,19 @@
 -->
 
 <script setup>
-import { ref, onMounted } from "vue";
-import { useRoute } from "vue-router";
-import BackFloating from "../components/BackFloating.vue";
+import { ref, computed, onMounted } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import PageLayout from "../components/PageLayout.vue";
 import { useOrderOperations } from "../composables/useOrderOperations";
+import { useDialog } from "../composables/useDialog";
+import { getCurrentUser } from "../services/httpClient";
+import { Comment } from "@icon-park/vue-next";
 
+const { toast, confirm } = useDialog();
+
+const router = useRouter();
 const route = useRoute();
+const currentUserId = computed(() => getCurrentUser()?.userId);
 const {
   orderDetail,
   orderReviews,
@@ -32,6 +39,10 @@ const {
   submitReview: submitReviewAction,
 } = useOrderOperations();
 
+function contactUser(userId) {
+  router.push(`/messages/${userId}`);
+}
+
 // ===== 用户交互状态 (UI 专用) =====
 const score = ref(5);
 const reviewContent = ref("");
@@ -43,20 +54,22 @@ onMounted(() => {
 
 // ===== 订单操作封装 (带确认框) =====
 async function handleCancel() {
-  if (!window.confirm("你确定要申请取消订单吗？")) return;
+  const ok = await confirm("你确定要申请取消订单吗？", { title: "取消订单", danger: true });
+  if (!ok) return;
   try {
     await applyCancelAction();
   } catch (err) {
-    alert("操作失败：" + err.message);
+    toast("操作失败：" + err.message, "error");
   }
 }
 
 async function handleComplete() {
-  if (!window.confirm("你确定要完成订单吗？")) return;
+  const ok2 = await confirm("你确定要完成订单吗？", { title: "确认完成" });
+  if (!ok2) return;
   try {
     await completeOrderAction();
   } catch (err) {
-    alert("操作失败：" + err.message);
+    toast("操作失败：" + err.message, "error");
   }
 }
 
@@ -75,14 +88,13 @@ async function handleSubmitReview() {
     });
     reviewContent.value = ""; // 清空输入
   } catch (err) {
-    alert("提交评价失败：" + err.message);
+    toast("提交评价失败：" + err.message, "error");
   }
 }
 </script>
 
 <template>
-  <main class="design-page">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
     <section class="design-shell">
       <!-- 加载状态 -->
       <div v-if="loading" class="loading-state">
@@ -218,7 +230,15 @@ async function handleSubmitReview() {
                       {{ rev.fromUserName?.slice(0, 1) || "👤" }}
                     </div>
                     <div class="rev-meta">
-                      <span class="rev-user">{{ rev.fromUserName }}</span>
+                      <div class="rev-meta__top">
+                        <span class="rev-user">{{ rev.fromUserName }}</span>
+                        <span
+                          class="rev-role-tag"
+                          :class="rev.fromUserId === orderDetail.publisherId ? 'role-publisher' : 'role-taker'"
+                        >
+                          {{ rev.fromUserId === orderDetail.publisherId ? '需求方' : '协助方' }}
+                        </span>
+                      </div>
                       <span class="rev-date" v-if="rev.createdDate">{{
                         new Date(rev.createdDate).toLocaleDateString()
                       }}</span>
@@ -278,6 +298,14 @@ async function handleSubmitReview() {
                     class="pending-badge"
                     >完成中...</span
                   >
+                  <button
+                    v-if="currentUserId && currentUserId !== orderDetail.publisherId"
+                    class="contact-btn"
+                    @click="contactUser(orderDetail.publisherId)"
+                  >
+                    <Comment size="14" style="transform: translateY(2.5px)" />
+                    联系
+                  </button>
                 </div>
               </div>
               <div class="user-divider"></div>
@@ -304,6 +332,14 @@ async function handleSubmitReview() {
                     class="pending-badge"
                     >完成中...</span
                   >
+                  <button
+                    v-if="currentUserId && currentUserId !== orderDetail.takerId"
+                    class="contact-btn"
+                    @click="contactUser(orderDetail.takerId)"
+                  >
+                    <Comment size="14" style="transform: translateY(2.5px)" />
+                    联系
+                  </button>
                 </div>
               </div>
             </div>
@@ -387,7 +423,7 @@ async function handleSubmitReview() {
         </div>
       </section>
     </section>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>
@@ -578,6 +614,28 @@ async function handleSubmitReview() {
   gap: 12px;
 }
 
+.contact-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.contact-btn:hover {
+  background: var(--color-primary-soft);
+  transform: translateY(-1px);
+}
+
 .user-avatar {
   width: 40px;
   height: 40px;
@@ -758,11 +816,37 @@ async function handleSubmitReview() {
   display: flex;
   flex-direction: column;
   line-height: 1.2;
+  gap: 2px;
+}
+
+.rev-meta__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .rev-user {
   font-weight: 700;
   font-size: 0.95rem;
+}
+
+.rev-role-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.role-publisher {
+  background: rgba(24, 144, 255, 0.1);
+  color: #1890ff;
+  border: 1px solid #1890ff;
+}
+
+.role-taker {
+  background: rgba(82, 196, 26, 0.1);
+  color: #52c41a;
+  border: 1px solid #52c41a;
 }
 
 .rev-date {

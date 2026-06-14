@@ -35,6 +35,8 @@ import com.campushub.campusbackend.domain.content.repository.FavoriteRepository;
 import com.campushub.campusbackend.domain.content.repository.InformationLikeRepository;
 import com.campushub.campusbackend.domain.image.model.Image;
 import com.campushub.campusbackend.domain.image.repository.ImageRepository;
+import com.campushub.campusbackend.domain.order.model.Order;
+import com.campushub.campusbackend.domain.order.repository.OrderRepository;
 import com.campushub.campusbackend.domain.user.enums.Campus;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
@@ -63,6 +65,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
     private final UserRepository userRepository;
     private final InformationLikeRepository informationLikeRepository;
     private final ViewCountService viewCountService;
+    private final OrderRepository orderRepository;
 
     public ContentApplicationServiceImpl(
         ContentRepository contentRepository,
@@ -70,7 +73,8 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         ImageRepository imageRepository,
         UserRepository userRepository,
         InformationLikeRepository informationLikeRepository,
-        ViewCountService viewCountService
+        ViewCountService viewCountService,
+        OrderRepository orderRepository
     ) {
         this.contentRepository = Objects.requireNonNull(contentRepository, "contentRepository cannot be null");
         this.favoriteRepository = Objects.requireNonNull(favoriteRepository, "favoriteRepository cannot be null");
@@ -78,6 +82,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository cannot be null");
         this.informationLikeRepository = Objects.requireNonNull(informationLikeRepository, "informationLikeRepository cannot be null");
         this.viewCountService = Objects.requireNonNull(viewCountService, "viewCountService cannot be null");
+        this.orderRepository = Objects.requireNonNull(orderRepository, "orderRepository cannot be null");
     }
 
     @Override
@@ -165,6 +170,8 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setFavoriteCount(demand.getFavoriteCount());
         response.setCommentCount(demand.getCommentCount());
         response.setImages(toImageResponses(demand.getImageIds()));
+        response.setNeedApproval(demand.getIsNeedAgree());
+        response.setOrderId(orderRepository.findByDemandId(contentId).map(Order::getOrderId).orElse(null));
         response.setDemandStatus(demand.getDemandStatus().name());
         response.setContentStatus(demand.getStatus().name());
         response.setCreatedDate(demand.getCreatedDate());

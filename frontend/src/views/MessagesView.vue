@@ -10,7 +10,7 @@ import {
   getNotifications,
   getUnreadNotificationCount,
 } from "@/services/messageApi";
-import BackFloating from "../components/BackFloating.vue";
+import PageLayout from "../components/PageLayout.vue";
 import { searchUsers } from "@/services/userApi";
 import { useAuth } from "@/composables/useAuth";
 
@@ -149,8 +149,7 @@ onMounted(() => fetchData());
 </script>
 
 <template>
-  <main class="design-page">
-    <BackFloating to="/home" />
+  <PageLayout to="/home">
     <section class="design-shell">
       <section v-if="loading" class="glass-card loading-state">
         <p>加载中...</p>
@@ -305,7 +304,7 @@ onMounted(() => fetchData());
         </template>
       </template>
     </section>
-  </main>
+  </PageLayout>
 </template>
 
 <style scoped>

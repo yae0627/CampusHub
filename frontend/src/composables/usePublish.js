@@ -16,6 +16,7 @@ export function usePublish() {
   const selectedTags = ref([]);
   const needApproval = ref(true);
 
+  const imageIds = ref([]);
   const loading = ref(false);
   const error = ref("");
   const feedback = ref("");
@@ -101,6 +102,7 @@ export function usePublish() {
         title: title.value.trim(),
         description: content.value.trim(),
         tags: convertTags(selectedTags.value, publishType.value),
+        imageIds: imageIds.value,
       };
 
       if (publishType.value === "demand") {
@@ -141,6 +143,7 @@ export function usePublish() {
     selectedCampus,
     selectedTags,
     needApproval,
+    imageIds,
     loading,
     error,
     feedback,

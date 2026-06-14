@@ -241,6 +241,7 @@ const authorDisplayName = computed(
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-size: 0.8rem;
   color: var(--color-text-dim);
 }
@@ -250,11 +251,21 @@ const authorDisplayName = computed(
   font-weight: 700;
   font-size: 1rem;
   margin: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.meta-right {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .info-meta .stats {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .like-toggle {

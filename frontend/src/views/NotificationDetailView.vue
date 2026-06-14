@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import BackFloating from "../components/BackFloating.vue";
+import { TransactionOrder, Level, BalanceTwo, Config } from "@icon-park/vue-next";
+import PageLayout from "../components/PageLayout.vue";
 import PageHeader from "../components/PageHeader.vue";
 import { useAuth } from "../composables/useAuth";
 import messageApi from "../services/messageApi";
@@ -46,12 +47,12 @@ function getTypeLabel(type) {
 
 function getTypeIcon(type) {
   const icons = {
-    ORDER_NOTIFICATION: "📦",
-    CREDIT_NOTIFICATION: "💰",
-    CONFLICT_NOTIFICATION: "⚠️",
-    SYSTEM_NOTIFICATION: "📬",
+    ORDER_NOTIFICATION: TransactionOrder,
+    CREDIT_NOTIFICATION: Level,
+    CONFLICT_NOTIFICATION: BalanceTwo,
+    SYSTEM_NOTIFICATION: Config,
   };
-  return icons[type] || "📬";
+  return icons[type] || Config;
 }
 
 // 根据 type + title 判断是否为信用分变动（纯系统通知展示）
@@ -97,6 +98,17 @@ async function fetchNotification() {
 
     if (isTypeView.value) {
       notification.value = null;
+      // 进入类型列表时，批量标记当前类型的未读通知为已读
+      const typeUnread = allNotifs.filter(
+        (n) => n.type === idParam.value && !n.isRead,
+      );
+      for (const n of typeUnread) {
+        try {
+          await messageApi.markNotificationAsRead(n.notificationId);
+        } catch {
+          // 单个标记失败不影响后续
+        }
+      }
     } else {
       const found = allNotifs.find(
         (n) => String(n.notificationId) === String(idParam.value),
@@ -152,7 +164,7 @@ onMounted(() => {
 
 <template>
   <div class="notification-detail-container">
-    <BackFloating to="/messages" />
+    <PageLayout to="/messages">
     <PageHeader
       title="通知详情"
       :showSearch="false"
@@ -180,7 +192,7 @@ onMounted(() => {
     >
       <div class="system-notification">
         <div class="system-icon">
-          {{ getTypeIcon(notification.type) }}
+          <component :is="getTypeIcon(notification.type)" size="80" fill="#667eea" />
         </div>
         <h2 class="system-title">{{ notification.title }}</h2>
         <p class="system-content">{{ notification.content }}</p>
@@ -204,9 +216,9 @@ onMounted(() => {
     <div v-else-if="notification" class="notification-content">
       <div class="normal-notification">
         <div class="notification-header">
-          <span class="notification-icon">{{
-            getTypeIcon(notification.type)
-          }}</span>
+          <span class="notification-icon">
+          <component :is="getTypeIcon(notification.type)" size="40" fill="#667eea" />
+        </span>
           <div class="notification-title-group">
             <h2 class="notification-title">{{ notification.title }}</h2>
             <span class="notification-type">{{
@@ -274,7 +286,7 @@ onMounted(() => {
     <div v-else-if="isTypeView" class="notification-content">
       <div class="normal-notification">
         <div class="notification-header">
-          <span class="notification-icon">{{ getTypeIcon(idParam) }}</span>
+          <span class="notification-icon"><component :is="getTypeIcon(idParam)" size="40" fill="#667eea" /></span>
           <div class="notification-title-group">
             <h2 class="notification-title">{{ getTypeLabel(idParam) }}</h2>
           </div>
@@ -302,6 +314,7 @@ onMounted(() => {
       <p>暂无相关通知</p>
       <button @click="goBack" class="btn-back">返回</button>
     </div>
+    </PageLayout>
   </div>
 </template>
 
@@ -353,8 +366,8 @@ onMounted(() => {
 }
 
 .system-icon {
-  font-size: 80px;
-  animation: bounce 1s infinite;
+  display: flex;
+  justify-content: center;
 }
 
 @keyframes bounce {
@@ -411,8 +424,9 @@ onMounted(() => {
 }
 
 .notification-icon {
-  font-size: 40px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
 }
 
 .notification-title-group {
