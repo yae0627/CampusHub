@@ -67,21 +67,78 @@ CampusHub/
 
 ## 7. 本地开发环境
 
+> **运行方式**：所有服务均在本地原生运行（MySQL、后端、前端），不依赖 Docker 或虚拟机。
+
+### 环境要求
+
+| 组件 | 版本 | 说明 |
+|------|------|------|
+| MySQL | 8.0+ | 本地安装并运行，默认端口 3306 |
+| Java JDK | 17 | 需配置 `JAVA_HOME` 并在 PATH 中 |
+| Maven | 3.8+ | 项目自带 Maven Wrapper，无需手动安装 |
+| Node.js | 20+ | 需在 PATH 中 |
+
 开发环境配置说明见：`docs/development-setup.md`
 
-### 快速启动
+### 快速启动（一键脚本）
 
-后端：
+前提：以上环境已就绪。
 
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
+```batch
+# 首次运行会引导输入 MySQL 密码，之后直接启动前后端
+.\start-dev.bat
+
+# 重新初始化数据库（清空数据）
+.\start-dev.bat --reset
+
+# 启动并加载种子数据（5 个测试用户，密码均为 Pass123!）
+.\start-dev.bat --seed
 ```
 
-前端：
+脚本自动完成：检测本地密码配置 → 初始化数据库 → 启动后端（:8080）→ 启动前端（:5173）→ 打开浏览器。
 
-```powershell
-cd frontend
-npm install
-npm run dev
+> **密码配置说明**：数据库密码通过 `backend/src/main/resources/application-local.yml` 管理，该文件已被 `.gitignore` 忽略。首次运行 `start-dev.bat` 时会引导你创建，也可手动复制 `application-local.yml.example` 填写密码。仓库中不包含任何密码信息。
+
+### 手动启动
+
+**Step 1 — 配置数据库密码**
+
+```bash
+# 复制模板文件
+cp backend/src/main/resources/application-local.yml.example \
+   backend/src/main/resources/application-local.yml
+
+# 编辑 application-local.yml，将 your_mysql_password_here 替换为本地 MySQL root 密码
 ```
+
+`application-local.yml` 内容：
+
+```yaml
+spring:
+  datasource:
+    password: 你的密码
+```
+
+该文件已被 `.gitignore` 忽略，不会提交到仓库。
+
+**Step 2 — 初始化数据库**
+
+```bash
+mysql -u root -p campushub < init-schema.sql
+```
+
+**Step 3 — 启动后端**
+
+```bash
+cd backend && ./mvnw spring-boot:run
+# 种子数据模式（5 个测试用户）
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local,seed
+```
+
+**Step 4 — 启动前端**（新终端）
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+启动后访问：前端 `http://localhost:5173`，后端 `http://localhost:8080`。

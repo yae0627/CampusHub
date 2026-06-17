@@ -4,13 +4,15 @@ server:
 spring:
   application:
     name: backend
+  profiles:
+    active: local
 
   datasource:
     # 1. 数据库类型、本地地址 (localhost) 以及我们刚建的库名 (campushub)
     url: jdbc:mysql://localhost:3306/campushub?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
     # 2. 默认的管理员用户名
     username: root
-    password: bzsz0627
+    # 3. 密码通过 application-local.yml 或环境变量注入，不提交到仓库
     # 4. MySQL 8.0+ 固定的驱动程序名称
     driver-class-name: com.mysql.cj.jdbc.Driver
 

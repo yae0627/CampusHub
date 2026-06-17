@@ -83,13 +83,12 @@ const closePreview = () => {
 <style scoped>
 .image-grid-container {
   width: 100%;
-  max-width: 450px;
 }
 
 .grid-layout {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: 6px;
 }
 
 .grid-item {
@@ -140,7 +139,7 @@ const closePreview = () => {
 }
 
 .modal-content {
-  width: min(90vw, 600px);
+  width: min(90vw, 680px);
   max-height: 80vh;
   padding: 24px;
   overflow-y: auto;
@@ -163,8 +162,8 @@ const closePreview = () => {
 
 .all-images-list {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
 }
 
 .modal-img {
