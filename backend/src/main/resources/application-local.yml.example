@@ -1,0 +1,7 @@
+# 本地开发配置 —— 复制此文件为 application-local.yml 并填入你的数据库密码
+# application-local.yml 已被 .gitignore 忽略，不会提交到仓库
+
+spring:
+  datasource:
+    # 填写你本地 MySQL 的 root 密码
+    password: your_mysql_password_here

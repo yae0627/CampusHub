@@ -80,6 +80,10 @@ Thumbs.db
 claude-ds.bat
 CLAUDE.md
 
+# Dev server logs
+backend-dev.log
+frontend-dev.log
+
 # Keep placeholder files for empty directories
 !**/.gitkeep
 
