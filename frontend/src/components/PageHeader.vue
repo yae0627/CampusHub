@@ -42,7 +42,7 @@ defineEmits(["update:modelValue", "search", "back"]);
       <SearchInput
         :model-value="modelValue"
         @update:model-value="$emit('update:modelValue', $event)"
-        @search="$emit('search')"
+        @search="$emit('search', $event)"
         :placeholder="placeholder"
       />
     </div>
@@ -59,6 +59,7 @@ defineEmits(["update:modelValue", "search", "back"]);
   margin-bottom: 24px;
   gap: 20px;
   padding: 16px 20px;
+  position: relative;
 }
 
 .header-left {

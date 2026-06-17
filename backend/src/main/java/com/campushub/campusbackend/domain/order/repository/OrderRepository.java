@@ -76,4 +76,19 @@ public interface OrderRepository {
      * @return true 表示已存在订单
      */
     boolean existsByDemandId(Long demandId);
+
+    /**
+     * 查询用户在待评价状态下尚未评价的订单。
+     *
+     * @param userId 用户ID
+     * @return 待评价且该用户未评价的订单列表
+     */
+    List<Order> findPendingReviewByUserId(Long userId);
+
+    /**
+     * 查询所有已过期的待评价订单（pendingReviewDate + 48h < now）。
+     *
+     * @return 过期的待评价订单列表
+     */
+    List<Order> findExpiredPendingReviews();
 }

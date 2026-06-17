@@ -41,6 +41,20 @@ export function cancelOrder(orderId) {
   });
 }
 
+export function revokeComplete(orderId) {
+  return requestJson(`/api/orders/${orderId}/revoke-complete`, {
+    method: "PUT",
+    auth: true,
+  });
+}
+
+export function revokeCancel(orderId) {
+  return requestJson(`/api/orders/${orderId}/revoke-cancel`, {
+    method: "PUT",
+    auth: true,
+  });
+}
+
 /** @param {object} [params] 查询参数（角色/状态/分页） */
 export function getMyOrders(params) {
   return requestJson(`/api/orders/me${toQueryString(params)}`, {
@@ -55,5 +69,13 @@ export function createOrder(payload) {
     method: "POST",
     auth: true,
     body: payload,
+  });
+}
+
+/** 获取当前用户待评价订单的提醒列表 */
+export function getPendingReviewReminders() {
+  return requestJson("/api/orders/pending-review-reminders", {
+    method: "GET",
+    auth: true,
   });
 }

@@ -531,18 +531,11 @@ public class MysqlContentRepository implements ContentRepository {
             try {
                 tags.add(DemandTag.valueOf(tagName.trim()));
             } catch (IllegalArgumentException ignored) {
-                // 忽略无效的标签
             }
         }
         return tags;
     }
 
-    /**
-     * 将数据库中存储的字符串标签列表转换为资讯标签枚举列表。
-     *
-     * @param tagsList JPA 实体中的标签字符串列表（已由 TagsJsonConverter 从 JSON 转换）
-     * @return 资讯标签枚举列表
-     */
     private List<InformationTag> convertStringTagsToInformationTags(List<String> tagsList) {
         if (tagsList == null || tagsList.isEmpty()) {
             return new ArrayList<>();
@@ -552,7 +545,6 @@ public class MysqlContentRepository implements ContentRepository {
             try {
                 tags.add(InformationTag.valueOf(tagName.trim()));
             } catch (IllegalArgumentException ignored) {
-                // 忽略无效的标签
             }
         }
         return tags;

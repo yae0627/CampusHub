@@ -10,6 +10,9 @@ public enum CreditChangeType {
 	/** 评价评分 */
 	REVIEW_RATING,
 
+	/** 评价过期自动截止 */
+	REVIEW_EXPIRED,
+
     // ==================== 纠纷相关（Dispute Domain） ====================
 
     /** 纠纷裁定被执行 */

@@ -207,6 +207,7 @@ CREATE TABLE IF NOT EXISTS orders (
 	created_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
 	accepted_date DATETIME NULL COMMENT '接单时间',
 	completed_date DATETIME NULL COMMENT '完成时间',
+	pending_review_date DATETIME NULL COMMENT '进入待评价状态的时间',
 	canceled_date DATETIME NULL COMMENT '取消时间',
 	
     PRIMARY KEY (order_id),

@@ -1,5 +1,8 @@
 package com.campushub.campusbackend.infrastructure.seeding;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 种子数据集，记录所有预置实体的 ID。
  * <p>
@@ -18,5 +21,11 @@ public class SeedDataSet {
     public Long poorUserId;
     /** 管理员：Identity.ADMIN + CreditLevel.MEDIUM（80分）+ NORMAL */
     public Long adminUserId;
+
+    // === 内容 ===
+    /** 种子资讯 ID 列表 */
+    public List<Long> informationIds = new ArrayList<>();
+    /** 种子图片 ID 列表 */
+    public List<Long> imageIds = new ArrayList<>();
 
 }

@@ -9,11 +9,12 @@
 -->
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import ContentCard from "../components/ContentCard.vue";
 import PageHeader from "../components/PageHeader.vue";
 import SearchInput from "../components/SearchInput.vue";
+import BackToTop from "../components/BackToTop.vue";
 import { useContentMapper } from "../composables/useContentMapper";
 import { useContentActions } from "../composables/useContentActions";
 import { useAuth } from "../composables/useAuth";
@@ -25,6 +26,9 @@ import {
 } from "@icon-park/vue-next";
 import { getDemandsList, getInformationList } from "../services/contentApi";
 import { getMyFavorites } from "../services/userApi";
+import { getUnreadMessageCount } from "../services/messageApi";
+import { getPendingReviewReminders } from "../services/orderApi";
+import { onWebSocketMessage } from "../services/websocket";
 
 const router = useRouter();
 const route = useRoute();
@@ -35,6 +39,9 @@ const { isLoggedIn, userProfile, syncUserState, validateToken } = useAuth();
 
 // 校区选项列表
 const campusOptions = ["鼓楼校区", "仙林校区", "浦口校区", "苏州校区"];
+
+// 内容滚动区域 ref
+const contentBoard = ref(null);
 
 // ===== 页面状态管理 =====
 // 校区下拉菜单相关
@@ -70,6 +77,28 @@ const demandTags = ["帮忙跑腿", "失物招领", "二手交易"];
 const filterTags = computed(() =>
   activeTab.value === "help" ? demandTags : informationTags,
 );
+
+// ===== 未读消息 =====
+const hasUnreadMessages = ref(false);
+
+async function fetchUnreadCount() {
+  if (!isLoggedIn.value) return;
+  try {
+    const res = await getUnreadMessageCount();
+    hasUnreadMessages.value = (res?.data?.unreadCount || 0) > 0;
+  } catch {
+    hasUnreadMessages.value = false;
+  }
+}
+
+async function checkReviewReminders() {
+  if (!isLoggedIn.value) return;
+  try {
+    await getPendingReviewReminders();
+  } catch {
+    // 静默处理，提醒通过 WebSocket 推送
+  }
+}
 
 // ===== 卡片数据 =====
 // 互助需求卡片列表
@@ -130,7 +159,8 @@ const filteredCards = computed(() => {
     const tagMatched =
       activeTags.value.length === 0 || activeTags.value.includes(card.tag);
 
-    const campusMatched = true;
+    const campusMatched =
+      !card.campus || !selectedCampus.value || card.campus === selectedCampus.value;
 
     return keywordMatched && tagMatched && campusMatched;
   });
@@ -147,9 +177,14 @@ function pickCampus(campus) {
 }
 
 // ===== 导航函数 =====
-/**
- * 带登录检查的路由导航
- */
+watch([activeTab, searchKeyword, activeTags], () => {
+  sessionStorage.setItem("homeViewState", JSON.stringify({
+    tab: activeTab.value,
+    search: searchKeyword.value.trim(),
+    tags: activeTags.value,
+  }));
+});
+
 function navigateWithLoginCheck(path) {
   if (!isLoggedIn.value) {
     loginPromptDialog.visible = true;
@@ -223,169 +258,178 @@ async function toggleLike(card) {
 }
 
 // ===== 生命周期钩子 =====
+let unsubWs = null;
+
 onMounted(async () => {
   syncUserState();
   await validateToken();
   window.addEventListener("storage", syncUserState);
   fetchData();
+  fetchUnreadCount();
+  checkReviewReminders();
+
+  unsubWs = onWebSocketMessage(({ type, data }) => {
+    if (type === "unread-count") {
+      hasUnreadMessages.value = (data?.unreadCount || 0) > 0;
+    }
+  });
 });
 
 onUnmounted(() => {
   window.removeEventListener("storage", syncUserState);
   clearTimeout(searchSyncTimer);
+  if (unsubWs) unsubWs();
 });
 </script>
 
 <template>
   <main class="home-page">
-    <section class="home-shell">
-      <header class="top-nav card-shell">
-        <PageHeader title="CampusHub" :show-search="false">
-          <template #extra>
-            <div class="campus-selector">
-              <p class="nav-caption">当前校区</p>
-              <button
-                class="select-trigger"
-                type="button"
-                @click="toggleCampusMenu"
-              >
-                <span>{{ selectedCampus }}</span>
-                <span
-                  :class="['triangle', { 'triangle--open': campusMenuOpen }]"
-                  aria-hidden="true"
-                ></span>
-              </button>
-
-              <transition name="dropdown">
-                <div v-if="campusMenuOpen" class="campus-menu">
-                  <button
-                    v-for="campus in campusOptions"
-                    :key="campus"
-                    class="campus-option"
-                    type="button"
-                    @click="pickCampus(campus)"
-                  >
-                    {{ campus }}
-                  </button>
-                </div>
-              </transition>
-            </div>
-
-            <div class="quick-nav">
-              <button
-                v-for="item in navItems"
-                :key="item.key"
-                class="icon-entry"
-                type="button"
-                @click="goRoute(item.route)"
-              >
-                <component :is="item.icon" size="22" fill="currentColor" class="nav-icon" />
-                <span class="icon-label">{{ item.label }}</span>
-              </button>
-
-              <button class="user-entry" type="button" @click="goUserEntry">
-                <template v-if="isLoggedIn">
-                  <img
-                    v-if="userProfile.avatarUrl"
-                    :src="userProfile.avatarUrl"
-                    alt="用户头像"
-                    class="user-avatar"
-                  />
-                  <span v-else class="user-avatar user-avatar--fallback">{{
-                    userProfile.nickname.slice(0, 1)
-                  }}</span>
-                  <span class="icon-label">{{ userProfile.nickname }}</span>
-                </template>
-                <template v-else>
-                  <span class="login-pill">登录/注册</span>
-                </template>
-              </button>
-            </div>
-          </template>
-        </PageHeader>
-      </header>
-
-      <section class="hero-gap card-shell">
-        <h1>CampusHub 主页</h1>
-        <p>此区域预留背景设计补充空间，可用于校园活动 Banner 或系统公告。</p>
-      </section>
-
-      <section class="content-board card-shell">
-        <div class="search-row">
-          <div class="search-input-box">
-            <SearchInput
-              v-model="searchKeyword"
-              placeholder="搜索需求、咨询、用户或地点"
-              @input="onSearchInput"
-            />
-          </div>
-          <button class="secondary-button" type="button" @click="toggleFilter">
-            筛选
-          </button>
-          <button
-            class="primary-button"
-            type="button"
-            @click="goRoute('/publish')"
-          >
-            发布
-          </button>
-        </div>
-
-        <transition name="dropdown">
-          <div v-if="filterOpen" class="tag-row">
+    <header class="top-nav">
+      <PageHeader title="CampusHub" :show-search="false">
+        <template #extra>
+          <div class="campus-selector">
+            <p class="nav-caption">当前校区</p>
             <button
-              v-for="tag in filterTags"
-              :key="tag"
-              :class="[
-                'tag-chip',
-                { 'tag-chip--active': activeTags.includes(tag) },
-              ]"
+              class="select-trigger"
               type="button"
-              @click="toggleTag(tag)"
+              @click="toggleCampusMenu"
             >
-              {{ tag }}
+              <span>{{ selectedCampus }}</span>
+              <span
+                :class="['triangle', { 'triangle--open': campusMenuOpen }]"
+                aria-hidden="true"
+              ></span>
+            </button>
+
+            <transition name="dropdown">
+              <div v-if="campusMenuOpen" class="campus-menu">
+                <button
+                  v-for="campus in campusOptions"
+                  :key="campus"
+                  class="campus-option"
+                  type="button"
+                  @click="pickCampus(campus)"
+                >
+                  {{ campus }}
+                </button>
+              </div>
+            </transition>
+          </div>
+
+          <div class="quick-nav">
+            <button
+              v-for="item in navItems"
+              :key="item.key"
+              class="icon-entry"
+              type="button"
+              @click="goRoute(item.route)"
+            >
+              <span class="icon-wrap">
+                <component :is="item.icon" size="22" fill="currentColor" class="nav-icon" />
+                <span v-if="item.key === 'message' && hasUnreadMessages" class="unread-dot"></span>
+              </span>
+              <span class="icon-label">{{ item.label }}</span>
+            </button>
+
+            <button class="user-entry" type="button" @click="goUserEntry">
+              <template v-if="isLoggedIn">
+                <img
+                  v-if="userProfile.avatarUrl"
+                  :src="userProfile.avatarUrl"
+                  alt="用户头像"
+                  class="user-avatar"
+                />
+                <span v-else class="user-avatar user-avatar--fallback">{{
+                  userProfile.nickname.slice(0, 1)
+                }}</span>
+                <span class="icon-label">{{ userProfile.nickname }}</span>
+              </template>
+              <template v-else>
+                <span class="login-pill">登录/注册</span>
+              </template>
             </button>
           </div>
-        </transition>
+        </template>
+      </PageHeader>
+    </header>
 
-        <div class="tab-row">
-          <button
-            :class="[
-              'tab-button',
-              { 'tab-button--active': activeTab === 'help' },
-            ]"
-            type="button"
-            @click="switchTab('help')"
-          >
-            校园互助
-          </button>
-          <button
-            :class="[
-              'tab-button',
-              { 'tab-button--active': activeTab === 'info' },
-            ]"
-            type="button"
-            @click="switchTab('info')"
-          >
-            校园咨询
-          </button>
-        </div>
-
-        <div v-if="filteredCards.length > 0" class="card-grid">
-          <ContentCard
-            v-for="card in filteredCards"
-            :key="card.id"
-            :item="card"
-            @click="goToDetail"
-            @toggleFavorite="toggleFavorite"
-            @toggleLike="toggleLike"
-            @authorClick="goToAuthorSpace"
+    <section ref="contentBoard" class="content-board">
+      <div class="search-row">
+        <div class="search-input-box">
+          <SearchInput
+            v-model="searchKeyword"
+            placeholder="搜索需求、咨询、用户或地点"
+            @input="onSearchInput"
           />
         </div>
+        <button class="secondary-button" type="button" @click="toggleFilter">
+          筛选
+        </button>
+        <button
+          class="primary-button"
+          type="button"
+          @click="goRoute('/publish')"
+        >
+          发布
+        </button>
+      </div>
 
-        <div v-else class="empty-state">暂时没有内容</div>
-      </section>
+      <transition name="dropdown">
+        <div v-if="filterOpen" class="tag-row">
+          <button
+            v-for="tag in filterTags"
+            :key="tag"
+            :class="[
+              'tag-chip',
+              { 'tag-chip--active': activeTags.includes(tag) },
+            ]"
+            type="button"
+            @click="toggleTag(tag)"
+          >
+            {{ tag }}
+          </button>
+        </div>
+      </transition>
+
+      <div class="tab-row">
+        <button
+          :class="[
+            'tab-button',
+            { 'tab-button--active': activeTab === 'help' },
+          ]"
+          type="button"
+          @click="switchTab('help')"
+        >
+          校园互助
+        </button>
+        <button
+          :class="[
+            'tab-button',
+            { 'tab-button--active': activeTab === 'info' },
+          ]"
+          type="button"
+          @click="switchTab('info')"
+        >
+          校园咨询
+        </button>
+      </div>
+
+      <div v-if="filteredCards.length > 0" class="card-grid">
+        <ContentCard
+          v-for="card in filteredCards"
+          :key="card.id"
+          :item="card"
+          @click="goToDetail"
+          @toggleFavorite="toggleFavorite"
+          @toggleLike="toggleLike"
+          @authorClick="goToAuthorSpace"
+        />
+      </div>
+
+      <div v-else class="empty-state">暂时没有内容</div>
     </section>
+
+    <BackToTop scroll-target=".content-board" />
 
     <!-- 登录提示对话框 -->
     <div v-if="loginPromptDialog.visible" class="dialog-overlay">
@@ -410,74 +454,38 @@ onUnmounted(() => {
 
 <style scoped>
 .home-page {
-  min-height: 100vh;
-  padding: 24px;
-  background:
-    radial-gradient(
-      circle at top left,
-      var(--surface-glow-top),
-      transparent 36%
-    ),
-    radial-gradient(
-      circle at bottom right,
-      var(--surface-glow-bottom),
-      transparent 32%
-    ),
-    linear-gradient(
-      160deg,
-      var(--surface-gradient-start) 0%,
-      var(--surface-gradient-mid) 52%,
-      var(--surface-gradient-end) 100%
-    );
-}
-
-.home-shell {
-  width: min(1180px, 100%);
-  margin: 0 auto;
-  display: grid;
-  gap: 16px;
-}
-
-.card-shell {
-  position: relative;
-  overflow: visible;
-  padding: 18px;
-  padding-top: 50px;
-  border: 1px solid var(--color-border);
-  border-radius: 24px;
-  background: var(--surface-card-translucent);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(14px);
-}
-
-.card-shell::before {
-  content: "";
-  position: absolute;
-  inset: -12px auto auto 0;
-  width: 100%;
-  height: 30px;
-  background: linear-gradient(
-    90deg,
-    var(--color-primary) 0%,
-    var(--color-primary-hover) 46%,
-    var(--brand-accent) 100%
-  );
-  border-radius: 24px 24px 0 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-page);
 }
 
 .top-nav {
+  flex-shrink: 0;
+  padding: 16px 24px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--line-default);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  position: relative;
   z-index: 10;
-  padding-top: 24px;
 }
 
 .top-nav :deep(.page-header) {
   width: 100%;
   margin-bottom: 0;
+}
+
+.content-board {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 20px 24px 32px;
+  max-width: min(1180px, 100%);
+  margin: 0 auto;
+  width: 100%;
 }
 
 .campus-selector {
@@ -589,6 +597,22 @@ onUnmounted(() => {
   color: inherit;
 }
 
+.icon-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.unread-dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error);
+  border: 1.5px solid var(--bg-card);
+}
+
 .icon-label {
   font-weight: 600;
 }
@@ -635,32 +659,11 @@ onUnmounted(() => {
   font-weight: 700;
 }
 
-.hero-gap {
-  text-align: center;
-  padding: 40px 20px;
-}
-
-.hero-gap h1 {
-  margin: 0 0 8px;
-  font-size: 2.2rem;
-  color: var(--color-heading);
-}
-
-.hero-gap p {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 1rem;
-}
-
-.content-board {
-  display: grid;
-  gap: 16px;
-}
-
 .search-row {
   display: flex;
   gap: 10px;
   align-items: center;
+  margin-bottom: 12px;
 }
 
 .search-input-box {
@@ -703,6 +706,7 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-bottom: 12px;
 }
 
 .tag-chip {
@@ -726,6 +730,7 @@ onUnmounted(() => {
   gap: 8px;
   border-bottom: 1px solid var(--line-default);
   padding-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .tab-button {
@@ -746,180 +751,12 @@ onUnmounted(() => {
 }
 
 .card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
-}
-
-.info-card {
-  background: var(--bg-card);
-  border: 1px solid var(--line-default);
-  border-radius: 16px;
-  overflow: hidden;
-  transition: all 0.2s ease;
-  position: relative;
-}
-
-.info-card:hover {
-  box-shadow: var(--shadow-hover);
-  transform: translateY(-4px);
-}
-
-.favorite-toggle {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(4px);
-  border-radius: 50%;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  color: #94a3b8;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.favorite-toggle:hover {
-  transform: scale(1.1);
-  background: white;
-  color: var(--warning);
-}
-
-.star-icon {
-  transition: all 0.2s ease;
-}
-
-.star-icon--filled {
-  fill: var(--warning);
-  stroke: var(--warning);
-}
-
-.favorite-toggle--active {
-  color: var(--warning);
-}
-
-.cover {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  background: var(--bg-soft);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.cover-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: var(--bg-soft);
-}
-
-.cover-empty {
-  color: var(--color-text);
-  font-size: 0.85rem;
-}
-
-.author-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  width: 100%;
-}
-
-.author-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--color-primary-soft);
-  color: var(--color-primary-hover);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 0.85rem;
-}
-
-.author-name {
-  color: var(--color-heading);
-  font-weight: 600;
-}
-
-.detail {
-  border-top: 1px solid var(--line-default);
-  padding: 12px 16px;
-  cursor: pointer;
-}
-
-.title {
-  margin: 0;
-  color: var(--color-heading);
-  font-size: 1.02rem;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.demand-meta {
-  margin-top: 10px;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.reward {
-  margin: 0;
-  color: var(--warning);
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-
-.meta-right {
-  display: grid;
-  gap: 4px;
-  text-align: right;
-  font-size: 0.76rem;
-  color: var(--color-text);
-}
-
-.info-meta {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  color: var(--color-text);
-  font-size: 0.86rem;
-}
-
-.like-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 0.86rem;
-  cursor: pointer;
-}
-
-.like-toggle--active {
-  color: var(--error);
+  column-count: auto;
+  column-width: 320px;
+  column-gap: 16px;
 }
 
 .empty-state {
-  grid-column: 1 / -1;
   text-align: center;
   padding: 60px 20px;
   color: var(--color-text);
@@ -937,7 +774,6 @@ onUnmounted(() => {
   transform: translateY(-8px);
 }
 
-/* 登录提示对话框样式 */
 .dialog-overlay {
   position: fixed;
   top: 0;
@@ -995,17 +831,18 @@ onUnmounted(() => {
   }
 
   .card-grid {
-    grid-template-columns: 1fr;
+    column-width: 100%;
+    column-count: 1;
   }
 }
 
 @media (max-width: 680px) {
-  .home-page {
+  .content-board {
     padding: 14px;
   }
 
   .search-row {
-    grid-template-columns: 1fr;
+    flex-direction: column;
   }
 }
 </style>

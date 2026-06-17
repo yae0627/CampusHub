@@ -8,12 +8,16 @@ import com.campushub.campusbackend.domain.credit.event.CreditChangeEvent;
 import com.campushub.campusbackend.domain.credit.event.CreditLevelChangeEvent;
 import com.campushub.campusbackend.domain.dispute.event.DisputeCompletedEvent;
 import com.campushub.campusbackend.domain.dispute.event.DisputeCreatedEvent;
+import com.campushub.campusbackend.domain.order.event.OrderCancelRequestRevokedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCancelRequestedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCanceledEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCompleteConfirmedEvent;
+import com.campushub.campusbackend.domain.order.event.OrderCompleteRevokedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCompletedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCreatedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderPendingReviewEvent;
+import com.campushub.campusbackend.domain.order.event.OrderReviewExpiredEvent;
+import com.campushub.campusbackend.domain.order.event.OrderReviewReminderEvent;
 import com.campushub.campusbackend.domain.report.enums.ReportTargetType;
 import com.campushub.campusbackend.domain.report.event.ReportAdjudicateEvent;
 import com.campushub.campusbackend.domain.review.event.ReviewCreatedEvent;
@@ -70,6 +74,29 @@ public class NotificationListener {
     }
 
     @EventListener
+    public void onOrderReviewReminder(OrderReviewReminderEvent event) {
+        try {
+            logger.info("处理 OrderReviewReminderEvent: orderId={}, userId={}",
+                event.getOrderId(), event.getUserId());
+            notificationEventService.notifyOrderReviewReminder(
+                event.getOrderId(), event.getUserId(), event.getDeadline());
+        } catch (Exception e) {
+            logger.error("处理 OrderReviewReminderEvent 失败: orderId={}", event.getOrderId(), e);
+        }
+    }
+
+    @EventListener
+    public void onOrderReviewExpired(OrderReviewExpiredEvent event) {
+        try {
+            logger.info("处理 OrderReviewExpiredEvent: orderId={}", event.getOrderId());
+            notificationEventService.notifyOrderReviewExpired(
+                event.getOrderId(), event.getNonReviewerId(), event.getReviewerId());
+        } catch (Exception e) {
+            logger.error("处理 OrderReviewExpiredEvent 失败: orderId={}", event.getOrderId(), e);
+        }
+    }
+
+    @EventListener
     public void onOrderCanceled(OrderCanceledEvent event) {
         try {
             logger.info("处理 OrderCanceledEvent: orderId={}", event.getOrderId());
@@ -114,6 +141,32 @@ public class NotificationListener {
                 event.getOperatorId(), event.getTargetUserId());
         } catch (Exception e) {
             logger.error("处理 OrderCancelRequestedEvent 失败: orderId={}", event.getOrderId(), e);
+        }
+    }
+
+    @EventListener
+    public void onOrderCompleteRevoked(OrderCompleteRevokedEvent event) {
+        try {
+            logger.info("处理 OrderCompleteRevokedEvent: orderId={}, targetUserId={}",
+                event.getOrderId(), event.getTargetUserId());
+            notificationEventService.notifyOrderCompleteRevoked(
+                event.getOrderId(), event.getDemandId(),
+                event.getOperatorId(), event.getTargetUserId());
+        } catch (Exception e) {
+            logger.error("处理 OrderCompleteRevokedEvent 失败: orderId={}", event.getOrderId(), e);
+        }
+    }
+
+    @EventListener
+    public void onOrderCancelRequestRevoked(OrderCancelRequestRevokedEvent event) {
+        try {
+            logger.info("处理 OrderCancelRequestRevokedEvent: orderId={}, targetUserId={}",
+                event.getOrderId(), event.getTargetUserId());
+            notificationEventService.notifyOrderCancelRequestRevoked(
+                event.getOrderId(), event.getDemandId(),
+                event.getOperatorId(), event.getTargetUserId());
+        } catch (Exception e) {
+            logger.error("处理 OrderCancelRequestRevokedEvent 失败: orderId={}", event.getOrderId(), e);
         }
     }
 

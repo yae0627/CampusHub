@@ -420,7 +420,7 @@ watch(participantId, () => {
             @click="handlePickImage"
             title="发送图片"
           >
-            <AddPicture size="20" />
+            <AddPicture size="20" style="vertical-align: middle; transform: translateY(2.5px)" />
           </button>
           <input
             ref="fileInput"

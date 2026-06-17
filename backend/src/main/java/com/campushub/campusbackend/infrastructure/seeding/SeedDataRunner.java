@@ -33,7 +33,9 @@ public class SeedDataRunner implements CommandLineRunner {
     public void run(String... args) {
         log.info("=== 开始写入种子数据（profile=seed） ===");
 
-        seeder.seedUsers();
+        SeedDataSet data = seeder.seedUsers();
+        seeder.seedImages(data, data.premiumUserId);
+        seeder.seedInformation(data);
 
         log.info("=== 种子数据写入完成 ===");
         log.info("");

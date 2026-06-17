@@ -93,6 +93,33 @@ public class MysqlOrderRepository implements OrderRepository {
         return jpaRepository.existsByDemandId(demandId);
     }
 
+    @Override
+    public List<Order> findExpiredPendingReviews() {
+        java.time.LocalDateTime deadline = java.time.LocalDateTime.now().minusHours(48);
+        List<OrderJpaEntity> entities = jpaRepository.findExpiredPendingReviews(deadline);
+        return entities.stream()
+            .map(this::toDomain)
+            .filter(order -> order.getPendingReviewFlag() != 3) // 排除双方都已评价的
+            .toList();
+    }
+
+    @Override
+    public List<Order> findPendingReviewByUserId(Long userId) {
+        List<OrderJpaEntity> entities = jpaRepository.findPendingReviewByUserId(userId);
+        return entities.stream()
+            .map(this::toDomain)
+            .filter(order -> {
+                if (order.getClientId().equals(userId)) {
+                    return (order.getPendingReviewFlag() & 1) == 0;
+                }
+                if (order.getProviderId().equals(userId)) {
+                    return (order.getPendingReviewFlag() & 2) == 0;
+                }
+                return false;
+            })
+            .toList();
+    }
+
     private Order toDomain(OrderJpaEntity entity) {
         Order order = new Order();
         order.setOrderId(entity.getOrderId());
@@ -107,6 +134,7 @@ public class MysqlOrderRepository implements OrderRepository {
         order.setCreatedDate(defaultDate(entity.getCreatedDate()));
         order.setAcceptedDate(entity.getAcceptedDate());
         order.setCompletedDate(entity.getCompletedDate());
+        order.setPendingReviewDate(entity.getPendingReviewDate());
         order.setCanceledDate(entity.getCanceledDate());
         order.setVersion(entity.getVersion());
         return order;
@@ -126,6 +154,7 @@ public class MysqlOrderRepository implements OrderRepository {
         entity.setCreatedDate(defaultDate(order.getCreatedDate()));
         entity.setAcceptedDate(order.getAcceptedDate());
         entity.setCompletedDate(order.getCompletedDate());
+        entity.setPendingReviewDate(order.getPendingReviewDate());
         entity.setCanceledDate(order.getCanceledDate());
         entity.setVersion(order.getVersion());
         return entity;

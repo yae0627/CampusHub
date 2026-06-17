@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref, onMounted, onUnmounted } from "vue";
 
 const props = defineProps({
   item: {
@@ -11,11 +11,42 @@ const props = defineProps({
 const emit = defineEmits(["click", "authorClick"]);
 
 const statusClass = (status) => {
-  if (status === "已完成") return "status--done";
-  if (status === "已取消" || status === "纠纷中") return "status--cancel";
-  if (status === "待评价") return "status--wait";
+  if (status === "已完成" || status === "COMPLETED") return "status--done";
+  if (status === "已取消" || status === "CANCELED" || status === "纠纷中" || status === "IN_DISPUTE") return "status--cancel";
+  if (status === "待评价" || status === "PENDING_REVIEW") return "status--wait";
   return "status--run";
 };
+
+const now = ref(Date.now());
+let timer = null;
+
+onMounted(() => {
+  if (props.item?.pendingReviewDate) {
+    timer = setInterval(() => { now.value = Date.now(); }, 60000);
+  }
+});
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer);
+});
+
+const reviewRemainingText = computed(() => {
+  if (!props.item?.pendingReviewDate) return null;
+  const deadline = new Date(new Date(props.item.pendingReviewDate).getTime() + 48 * 60 * 60 * 1000);
+  const diff = deadline.getTime() - now.value;
+  if (diff <= 0) return "已截止";
+  const totalHours = Math.floor(diff / (1000 * 60 * 60));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return days > 0 ? `剩余${days}天${hours}小时` : `剩余${hours}小时`;
+});
+
+const isUrgent = computed(() => {
+  if (!props.item?.pendingReviewDate) return false;
+  const deadline = new Date(new Date(props.item.pendingReviewDate).getTime() + 48 * 60 * 60 * 1000);
+  const diff = deadline.getTime() - now.value;
+  return diff > 0 && diff < 6 * 60 * 60 * 1000;
+});
 
 const handleCardClick = () => {
   emit("click", props.item);
@@ -38,9 +69,14 @@ const roleLabel = computed(
   <article class="order-card" @click="handleCardClick">
     <div class="order-header">
       <span class="order-no">#{{ item.orderNo || item.id }}</span>
-      <span :class="['status-badge', statusClass(item.status)]">{{
-        item.status
-      }}</span>
+      <div class="status-row">
+        <span :class="['status-badge', statusClass(item.status)]">{{
+          item.status
+        }}</span>
+        <span v-if="reviewRemainingText" :class="['countdown-badge', { urgent: isUrgent }]">
+          {{ isUrgent ? '⚠ ' : '' }}{{ reviewRemainingText }}
+        </span>
+      </div>
     </div>
 
     <div class="order-content">
@@ -98,7 +134,8 @@ const roleLabel = computed(
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: 100%;
+  break-inside: avoid;
+  margin-bottom: 16px;
 }
 
 .order-card:hover {
@@ -122,11 +159,37 @@ const roleLabel = computed(
   border-radius: 6px;
 }
 
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .status-badge {
   font-size: 0.75rem;
   padding: 4px 10px;
   border-radius: 20px;
   font-weight: 600;
+}
+
+.countdown-badge {
+  font-size: 0.7rem;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-weight: 600;
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.countdown-badge.urgent {
+  background: #fce4ec;
+  color: #c62828;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
 }
 
 .status--done {

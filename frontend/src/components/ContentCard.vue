@@ -76,7 +76,7 @@ const authorDisplayName = computed(
         alt="封面"
         class="cover-image"
       />
-      <div v-else class="cover-empty">暂无图片</div>
+      <div v-else class="cover-empty">{{ item.title }}</div>
     </div>
 
     <!-- 作者行 -->
@@ -91,10 +91,11 @@ const authorDisplayName = computed(
 
       <!-- 需求特定元数据 -->
       <div v-if="isDemand" class="demand-meta">
-        <p v-if="item.reward" class="reward">{{ item.reward }}</p>
-        <div class="meta-right">
-          <span>{{ item.location }}</span>
+        <div class="demand-meta-top">
+          <p v-if="item.reward" class="reward">{{ item.reward }}</p>
+          <span v-if="item.campus" class="campus-tag">{{ item.campus }}</span>
         </div>
+        <div v-if="item.location" class="demand-location">详细地址：{{ item.location }}</div>
       </div>
 
       <!-- 资讯特定元数据 -->
@@ -129,7 +130,8 @@ const authorDisplayName = computed(
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 100%;
+  break-inside: avoid;
+  margin-bottom: 16px;
 }
 
 .common-card:hover {
@@ -169,7 +171,7 @@ const authorDisplayName = computed(
 
 .card-cover {
   width: 100%;
-  aspect-ratio: 1 / 1;
+  min-height: 160px;
   background: var(--bg-soft);
   display: grid;
   place-items: center;
@@ -179,14 +181,24 @@ const authorDisplayName = computed(
 
 .cover-image {
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: auto;
+  display: block;
 }
 
 .cover-empty {
-  font-size: 0.8rem;
+  font-size: 1.2rem;
+  font-weight: 800;
   color: var(--color-primary-hover);
-  opacity: 0.6;
+  opacity: 0.5;
+  padding: 16px;
+  text-align: center;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
 }
 
 /* 订单样式已移回专门组件 OrderCard.vue */
@@ -235,7 +247,38 @@ const authorDisplayName = computed(
   overflow: hidden;
 }
 
-.demand-meta,
+.demand-meta {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.demand-meta-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.campus-tag {
+  font-size: 0.7rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.demand-location {
+  font-size: 0.75rem;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .info-meta {
   margin-top: auto;
   display: flex;
@@ -252,13 +295,6 @@ const authorDisplayName = computed(
   font-size: 1rem;
   margin: 0;
   flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.meta-right {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

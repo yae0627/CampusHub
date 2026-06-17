@@ -69,5 +69,17 @@ public interface CreditUpdateApplicationService {
      */
     void updateCreditWithRecord(Long userId, Double changeAmount,
                                CreditChangeType changeType, Long relatedId);
-    
+
+    /**
+     * 评价过期自动截止时的信用处理。
+     * <p>
+     * 未评价方：固定基数 -3.0 × 自身权重（违规惩罚）。
+     * 已评价方：复用评分公式，默认评分 3.5（基础补偿）。
+     *
+     * @param nonReviewerId 未评价方用户 ID
+     * @param reviewerId 已评价方用户 ID
+     * @param orderId 关联订单 ID
+     */
+    void updateCreditByReviewExpiry(Long nonReviewerId, Long reviewerId, Long orderId);
+
 }

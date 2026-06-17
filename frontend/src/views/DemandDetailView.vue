@@ -74,7 +74,7 @@ const requestsLoading = ref(false);
 
 const isAuthor = computed(() => {
   return (
-    user && demandDetail.value && user.userId === demandDetail.value.authorId
+    user && demandDetail.value && String(user.userId) === String(demandDetail.value.authorId)
   );
 });
 
@@ -421,9 +421,9 @@ onMounted(() => {
             </span>
           </button>
 
-          <!-- 右侧删除按钮（仅作者可见） -->
+          <!-- 右侧删除按钮（仅作者可见，且未有订单） -->
           <button
-            v-if="isAuthor"
+            v-if="isAuthor && !demandDetail.orderId"
             class="danger-button delete-btn"
             type="button"
             @click="showDeleteConfirmModal = true"

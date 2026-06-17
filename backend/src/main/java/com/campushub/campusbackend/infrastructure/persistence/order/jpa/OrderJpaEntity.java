@@ -58,6 +58,9 @@ public class OrderJpaEntity {
     @Column(name = "completed_date")
     private LocalDateTime completedDate;
 
+    @Column(name = "pending_review_date")
+    private LocalDateTime pendingReviewDate;
+
     @Column(name = "canceled_date")
     private LocalDateTime canceledDate;
 
@@ -159,6 +162,14 @@ public class OrderJpaEntity {
 
     public void setCompletedDate(LocalDateTime completedDate) {
         this.completedDate = completedDate;
+    }
+
+    public LocalDateTime getPendingReviewDate() {
+        return pendingReviewDate;
+    }
+
+    public void setPendingReviewDate(LocalDateTime pendingReviewDate) {
+        this.pendingReviewDate = pendingReviewDate;
     }
 
     public LocalDateTime getCanceledDate() {

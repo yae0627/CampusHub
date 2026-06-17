@@ -747,7 +747,6 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             try {
                 demandTags.add(DemandTag.valueOf(tagName.trim().toUpperCase(Locale.ENGLISH)));
             } catch (IllegalArgumentException ignored) {
-                // 忽略无效的标签值
             }
         }
         return demandTags;
@@ -765,7 +764,6 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             try {
                 informationTags.add(InformationTag.valueOf(tagName.trim().toUpperCase(Locale.ENGLISH)));
             } catch (IllegalArgumentException ignored) {
-                // 忽略无效的标签值
             }
         }
         return informationTags;

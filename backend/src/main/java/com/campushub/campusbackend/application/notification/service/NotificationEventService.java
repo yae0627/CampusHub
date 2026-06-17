@@ -27,6 +27,12 @@ public interface NotificationEventService {
     /** 单方申请取消 → 提醒对方确认。 */
     void notifyOrderCancelRequested(Long orderId, Long demandId, Long operatorId, Long targetUserId);
 
+    /** 撤销确认完成 → 通知对方。 */
+    void notifyOrderCompleteRevoked(Long orderId, Long demandId, Long operatorId, Long targetUserId);
+
+    /** 撤销取消申请 → 通知对方。 */
+    void notifyOrderCancelRequestRevoked(Long orderId, Long demandId, Long operatorId, Long targetUserId);
+
     /** 单方评价 → 提醒对方评价。 */
     void notifyReviewCreated(Long reviewId, Long orderId, Long fromUserId, Long toUserId);
 
@@ -45,4 +51,10 @@ public interface NotificationEventService {
 
     /** 举报裁定 → 通知举报人和被举报人。 */
     void notifyReportAdjudicated(Long reportId, Long reporterId, Long targetUserId, String decision);
+
+    /** 评价截止提醒 → 提醒用户尽快评价，超时将自动截止并信用惩罚。 */
+    void notifyOrderReviewReminder(Long orderId, Long userId, java.time.LocalDateTime deadline);
+
+    /** 评价过期自动截止 → 通知双方截止结果和信用变化。 */
+    void notifyOrderReviewExpired(Long orderId, Long nonReviewerId, Long reviewerId);
 }

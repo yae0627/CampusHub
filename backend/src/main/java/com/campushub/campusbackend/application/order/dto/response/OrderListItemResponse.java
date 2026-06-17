@@ -21,6 +21,7 @@ public class OrderListItemResponse {
     private String takerName;
     private LocalDateTime createdDate;
     private LocalDateTime deadline;
+    private LocalDateTime pendingReviewDate;
 
     public Long getOrderId() {
         return orderId;
@@ -132,5 +133,13 @@ public class OrderListItemResponse {
 
     public void setDeadline(LocalDateTime deadline) {
         this.deadline = deadline;
+    }
+
+    public LocalDateTime getPendingReviewDate() {
+        return pendingReviewDate;
+    }
+
+    public void setPendingReviewDate(LocalDateTime pendingReviewDate) {
+        this.pendingReviewDate = pendingReviewDate;
     }
 }
