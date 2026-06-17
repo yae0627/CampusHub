@@ -279,6 +279,44 @@ public class CreditUpdateApplicationServiceImpl implements CreditUpdateApplicati
      * @return
      */
     
+    @Override
+    @Transactional
+    public void updateCreditByReviewExpiry(Long nonReviewerId, Long reviewerId, Long orderId) {
+        try {
+            logger.info("评价过期自动截止信用处理: 未评价方={}, 已评价方={}, 订单ID={}",
+                nonReviewerId, reviewerId, orderId);
+
+            // 未评价方：固定基数 -3.0 × 自身权重
+            Credit nonReviewerCredit = creditRepository.findByUserId(nonReviewerId).orElse(null);
+            double nonReviewerSelfWeight = nonReviewerCredit != null
+                ? calculateSelfInfluenceWeight(nonReviewerCredit) : 1.0;
+            double penaltyDelta = -3.0 * nonReviewerSelfWeight;
+            penaltyDelta = Math.round(penaltyDelta * 10.0) / 10.0;
+
+            // 已评价方：复用评分公式，默认评分 3.5 → baseDelta = 0.8
+            double reviewerDelta = calculateCreditDeltaByReviewScore(3.5, reviewerId, nonReviewerId);
+            reviewerDelta = Math.round(reviewerDelta * 10.0) / 10.0;
+
+            logger.debug("未评价方惩罚: userId={}, delta={}", nonReviewerId, penaltyDelta);
+            logger.debug("已评价方补偿: userId={}, delta={}", reviewerId, reviewerDelta);
+
+            // 更新未评价方信用（惩罚 + 记录违规）
+            updateCreditWithRecord(nonReviewerId, penaltyDelta,
+                CreditChangeType.REVIEW_EXPIRED, orderId);
+
+            // 更新已评价方信用（基础分补偿）
+            updateCreditWithRecord(reviewerId, reviewerDelta,
+                CreditChangeType.REVIEW_EXPIRED, orderId);
+
+            logger.info("评价过期信用处理完成: 订单ID={}", orderId);
+
+        } catch (Exception e) {
+            logger.error("评价过期信用处理失败: nonReviewerId={}, reviewerId={}, orderId={}",
+                nonReviewerId, reviewerId, orderId, e);
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "评价过期信用更新失败");
+        }
+    }
+
     /**
      * 根据评分计算信用变化量。
      * <p>

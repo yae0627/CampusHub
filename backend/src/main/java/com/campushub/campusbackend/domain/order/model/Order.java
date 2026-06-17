@@ -64,6 +64,7 @@ public class Order {
     private LocalDateTime createdDate;
     private LocalDateTime acceptedDate;
     private LocalDateTime completedDate;
+    private LocalDateTime pendingReviewDate;
     private LocalDateTime canceledDate;
     private Long version;
 
@@ -137,6 +138,7 @@ public class Order {
         if (this.completeFlag == COMPLETE_BOTH) {
             this.status = OrderStatus.PENDING_REVIEW;
             this.completedDate = LocalDateTime.now();
+            this.pendingReviewDate = LocalDateTime.now();
         }
     }
 
@@ -195,6 +197,47 @@ public class Order {
     }
 
     /**
+     * 撤销己方完成确认。
+     * @param operatorId 操作者用户ID
+     */
+    public void revokeComplete(Long operatorId) {
+        if (Objects.equals(operatorId, this.clientId)) {
+            if ((this.completeFlag & COMPLETE_CLIENT) == 0) return;
+            this.completeFlag &= ~COMPLETE_CLIENT;
+        } else if (Objects.equals(operatorId, this.providerId)) {
+            if ((this.completeFlag & COMPLETE_PROVIDER) == 0) return;
+            this.completeFlag &= ~COMPLETE_PROVIDER;
+        } else {
+            throw new IllegalArgumentException("只有订单参与方才能撤销完成确认");
+        }
+        if (this.status == OrderStatus.PENDING_REVIEW) {
+            this.status = OrderStatus.IN_PROGRESS;
+            this.completedDate = null;
+            this.pendingReviewDate = null;
+        }
+    }
+
+    /**
+     * 撤销己方取消申请。
+     * @param operatorId 操作者用户ID
+     */
+    public void revokeCancel(Long operatorId) {
+        if (Objects.equals(operatorId, this.clientId)) {
+            if ((this.cancelFlag & CANCEL_CLIENT) == 0) return;
+            this.cancelFlag &= ~CANCEL_CLIENT;
+        } else if (Objects.equals(operatorId, this.providerId)) {
+            if ((this.cancelFlag & CANCEL_PROVIDER) == 0) return;
+            this.cancelFlag &= ~CANCEL_PROVIDER;
+        } else {
+            throw new IllegalArgumentException("只有订单参与方才能撤销取消申请");
+        }
+        if (this.status == OrderStatus.CANCELED) {
+            this.status = OrderStatus.IN_PROGRESS;
+            this.canceledDate = null;
+        }
+    }
+
+    /**
      * 判断订单是否可以被接单。
      *
      * @return true 如果尚无接单方
@@ -219,6 +262,19 @@ public class Order {
      */
     public boolean canCancel() {
         return this.status == OrderStatus.IN_PROGRESS;
+    }
+
+    /**
+     * 评价过期自动截止，强制将订单标记为已完成。
+     *
+     * @throws IllegalStateException 如果当前状态不是 PENDING_REVIEW
+     */
+    public void expireReview() {
+        if (this.status != OrderStatus.PENDING_REVIEW) {
+            throw new IllegalStateException(
+                "只有待评价(PENDING_REVIEW)的订单才能过期截止，当前状态：" + this.status);
+        }
+        this.status = OrderStatus.COMPLETED;
     }
 
     /**
@@ -381,6 +437,14 @@ public class Order {
 
     public void setCompletedDate(LocalDateTime completedDate) {
         this.completedDate = completedDate;
+    }
+
+    public LocalDateTime getPendingReviewDate() {
+        return pendingReviewDate;
+    }
+
+    public void setPendingReviewDate(LocalDateTime pendingReviewDate) {
+        this.pendingReviewDate = pendingReviewDate;
     }
 
     public LocalDateTime getCanceledDate() {

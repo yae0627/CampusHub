@@ -3,13 +3,29 @@ import {
   getOrderDetail,
   completeOrder as completeOrderApi,
   cancelOrder as cancelOrderApi,
+  revokeComplete as revokeCompleteApi,
+  revokeCancel as revokeCancelApi,
 } from "../services/orderApi";
-import { createReview, getOrderReviews } from "../services/reviewApi";
+import { createReview, updateReview, deleteReview, getOrderReviews } from "../services/reviewApi";
+import { disputeApi } from "../services/disputeApi";
 import { getCurrentUser } from "../services/httpClient";
+
+function computeRemainingTime(pendingReviewDate) {
+  if (!pendingReviewDate) return null;
+  const now = new Date();
+  const deadline = new Date(new Date(pendingReviewDate).getTime() + 48 * 60 * 60 * 1000);
+  const diff = deadline.getTime() - now.getTime();
+  if (diff <= 0) return { expired: true, text: "已截止" };
+  const totalHours = Math.floor(diff / (1000 * 60 * 60));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return { expired: false, days, hours, totalHours, deadline, text: days > 0 ? `${days}天${hours}小时` : `${hours}小时` };
+}
 
 export function useOrderOperations() {
   const orderDetail = ref(null);
   const orderReviews = ref([]);
+  const existingDispute = ref(null);
   const loading = ref(true);
   const error = ref(null);
   const submitLocked = ref(false);
@@ -36,6 +52,20 @@ export function useOrderOperations() {
       纠纷中: "badge--cancel",
     };
     return map[status.value] || "";
+  });
+
+  const reviewRemaining = computed(() => {
+    if (!orderDetail.value?.pendingReviewDate) return null;
+    return computeRemainingTime(orderDetail.value.pendingReviewDate);
+  });
+
+  const hasReviewed = computed(() => {
+    if (!orderDetail.value || !getCurrentUser()) return false;
+    return orderDetail.value.myReviewed === true;
+  });
+
+  const needsReview = computed(() => {
+    return orderDetail.value?.status === "PENDING_REVIEW" && !hasReviewed.value;
   });
 
   // 权限检查：是否是订单双方
@@ -73,6 +103,8 @@ export function useOrderOperations() {
 
       const revResponse = await getOrderReviews(id);
       orderReviews.value = revResponse.data || [];
+
+      await checkExistingDispute();
     } catch (err) {
       error.value = err.message || "加载失败";
       throw err;
@@ -135,9 +167,97 @@ export function useOrderOperations() {
     }
   }
 
+  async function checkExistingDispute() {
+    if (!orderDetail.value) return;
+    try {
+      const res = await disputeApi.getOrderByOrder(orderDetail.value.orderId);
+      existingDispute.value = res?.data || null;
+    } catch {
+      existingDispute.value = null;
+    }
+  }
+
+  async function createDisputeAction(reason) {
+    if (!orderDetail.value || !reason.trim()) return;
+    try {
+      submitLocked.value = true;
+      await disputeApi.createDispute({
+        orderId: orderDetail.value.orderId,
+        reason: reason.trim(),
+      });
+      await fetchOrderDetail(orderDetail.value.orderId);
+      await checkExistingDispute();
+      return true;
+    } catch (err) {
+      console.error("发起纠纷失败:", err);
+      throw err;
+    } finally {
+      submitLocked.value = false;
+    }
+  }
+
+  async function revokeCompleteAction() {
+    if (!orderDetail.value) return;
+    try {
+      submitLocked.value = true;
+      await revokeCompleteApi(orderDetail.value.orderId);
+      await fetchOrderDetail(orderDetail.value.orderId);
+      return true;
+    } catch (err) {
+      console.error("撤销完成确认失败:", err);
+      throw err;
+    } finally {
+      submitLocked.value = false;
+    }
+  }
+
+  async function revokeCancelAction() {
+    if (!orderDetail.value) return;
+    try {
+      submitLocked.value = true;
+      await revokeCancelApi(orderDetail.value.orderId);
+      await fetchOrderDetail(orderDetail.value.orderId);
+      return true;
+    } catch (err) {
+      console.error("撤销取消申请失败:", err);
+      throw err;
+    } finally {
+      submitLocked.value = false;
+    }
+  }
+
+  async function updateReviewAction(reviewId, data) {
+    try {
+      submitLocked.value = true;
+      await updateReview(reviewId, data);
+      await fetchOrderDetail(orderDetail.value.orderId);
+      return true;
+    } catch (err) {
+      console.error("更新评价失败:", err);
+      throw err;
+    } finally {
+      submitLocked.value = false;
+    }
+  }
+
+  async function deleteReviewAction(reviewId) {
+    try {
+      submitLocked.value = true;
+      await deleteReview(reviewId);
+      await fetchOrderDetail(orderDetail.value.orderId);
+      return true;
+    } catch (err) {
+      console.error("删除评价失败:", err);
+      throw err;
+    } finally {
+      submitLocked.value = false;
+    }
+  }
+
   return {
     orderDetail,
     orderReviews,
+    existingDispute,
     loading,
     error,
     submitLocked,
@@ -146,9 +266,18 @@ export function useOrderOperations() {
     isOrderParty,
     canAccessOrder,
     accessDenialReason,
+    reviewRemaining,
+    hasReviewed,
+    needsReview,
     fetchOrderDetail,
+    checkExistingDispute,
     applyCancel,
     completeOrderAction,
     submitReview,
+    createDisputeAction,
+    revokeCompleteAction,
+    revokeCancelAction,
+    updateReviewAction,
+    deleteReviewAction,
   };
 }

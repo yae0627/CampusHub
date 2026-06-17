@@ -90,7 +90,7 @@ async function fetchDetail() {
       }
     }
 
-    isAuthor.value = user && data?.authorId === user.userId;
+    isAuthor.value = user && data?.authorId != null && String(user.userId) === String(data.authorId);
   } catch (err) {
     error.value = err.message || "加载失败";
     console.error("获取咨询详情失败:", err);

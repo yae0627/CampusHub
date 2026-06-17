@@ -20,7 +20,10 @@ import com.campushub.campusbackend.domain.order.event.OrderCancelRequestedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCanceledEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCompleteConfirmedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCreatedEvent;
+import com.campushub.campusbackend.domain.order.event.OrderCancelRequestRevokedEvent;
+import com.campushub.campusbackend.domain.order.event.OrderCompleteRevokedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderPendingReviewEvent;
+import com.campushub.campusbackend.domain.order.event.OrderReviewReminderEvent;
 import com.campushub.campusbackend.domain.order.model.Order;
 import com.campushub.campusbackend.domain.order.model.OrderRequest;
 import com.campushub.campusbackend.domain.order.repository.OrderRepository;
@@ -345,6 +348,68 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         orderRequestRepository.save(orderRequest);
     }
 
+    @Override
+    @Transactional
+    public void revokeComplete(Long currentUserId, Long orderId) {
+        requireUser(currentUserId);
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+
+        if (!order.isOrderParty(currentUserId)) {
+            throw new BusinessException(ErrorCode.ORDER_ACCESS_DENIED);
+        }
+        if (!order.hasConfirmedComplete(currentUserId)) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_CONFLICT, "尚未确认完成，无法撤销");
+        }
+
+        order.revokeComplete(currentUserId);
+        orderRepository.save(order);
+
+        Long targetUserId = order.getClientId().equals(currentUserId)
+            ? order.getProviderId() : order.getClientId();
+        eventPublisher.publish(new OrderCompleteRevokedEvent(
+            order.getOrderId(), order.getDemandId(), currentUserId, targetUserId));
+    }
+
+    @Override
+    @Transactional
+    public void revokeCancel(Long currentUserId, Long orderId) {
+        requireUser(currentUserId);
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+
+        if (!order.isOrderParty(currentUserId)) {
+            throw new BusinessException(ErrorCode.ORDER_ACCESS_DENIED);
+        }
+        if (!order.hasConfirmedCancel(currentUserId)) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_CONFLICT, "尚未申请取消，无法撤销");
+        }
+
+        order.revokeCancel(currentUserId);
+        orderRepository.save(order);
+
+        Long targetUserId = order.getClientId().equals(currentUserId)
+            ? order.getProviderId() : order.getClientId();
+        eventPublisher.publish(new OrderCancelRequestRevokedEvent(
+            order.getOrderId(), order.getDemandId(), currentUserId, targetUserId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderDetailResponse> checkPendingReviewReminders(Long currentUserId) {
+        requireUser(currentUserId);
+        List<Order> pendingOrders = orderRepository.findPendingReviewByUserId(currentUserId);
+
+        List<OrderDetailResponse> reminders = new ArrayList<>();
+        for (Order order : pendingOrders) {
+            eventPublisher.publish(new OrderReviewReminderEvent(
+                order.getOrderId(), currentUserId, order.getPendingReviewDate()));
+
+            reminders.add(toDetail(order, currentUserId));
+        }
+        return reminders;
+    }
+
     private void rejectOtherPendingRequests(Long demandId, Long approvedRequestId) {
         List<OrderRequest> requests = orderRequestRepository.findByDemandId(demandId);
         for (OrderRequest req : requests) {
@@ -369,6 +434,7 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         item.setTakerId(order.getProviderId() != null ? String.valueOf(order.getProviderId()) : null);
         item.setTakerName(userNameMap.get(order.getProviderId()));
         item.setCreatedDate(order.getCreatedDate());
+        item.setPendingReviewDate(order.getPendingReviewDate());
 
         DemandContent demand = demandMap.get(order.getDemandId());
         if (demand != null) {
@@ -390,6 +456,7 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         detail.setStatus(order.getStatus().name());
         detail.setCreatedDate(order.getCreatedDate());
         detail.setCompletedDate(order.getCompletedDate());
+        detail.setPendingReviewDate(order.getPendingReviewDate());
         detail.setPublisherId(String.valueOf(order.getClientId()));
         detail.setPublisherName(resolveUserName(order.getClientId()));
         detail.setTakerId(order.getProviderId() != null ? String.valueOf(order.getProviderId()) : null);
@@ -404,6 +471,8 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         detail.setPeerComplete(computePeerComplete(order, currentUserId));
         detail.setMyCancel(order.hasConfirmedCancel(currentUserId));
         detail.setPeerCancel(computePeerCancel(order, currentUserId));
+        detail.setMyReviewed(hasReviewed(order, currentUserId));
+        detail.setPeerReviewed(computePeerReviewed(order, currentUserId));
 
         return detail;
     }
@@ -424,6 +493,26 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         }
         if (Objects.equals(currentUserId, order.getProviderId())) {
             return (order.getCancelFlag() & 1) != 0;
+        }
+        return false;
+    }
+
+    private boolean hasReviewed(Order order, Long currentUserId) {
+        if (Objects.equals(currentUserId, order.getClientId())) {
+            return (order.getPendingReviewFlag() & 1) != 0;
+        }
+        if (Objects.equals(currentUserId, order.getProviderId())) {
+            return (order.getPendingReviewFlag() & 2) != 0;
+        }
+        return false;
+    }
+
+    private boolean computePeerReviewed(Order order, Long currentUserId) {
+        if (Objects.equals(currentUserId, order.getClientId())) {
+            return (order.getPendingReviewFlag() & 2) != 0;
+        }
+        if (Objects.equals(currentUserId, order.getProviderId())) {
+            return (order.getPendingReviewFlag() & 1) != 0;
         }
         return false;
     }

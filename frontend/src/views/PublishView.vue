@@ -192,6 +192,7 @@ const campusOptions = getCampusOptions();
         <button
           class="primary-button"
           type="button"
+          style="margin-top: 24px; width: 100%"
           @click="submit"
           :disabled="loading"
         >

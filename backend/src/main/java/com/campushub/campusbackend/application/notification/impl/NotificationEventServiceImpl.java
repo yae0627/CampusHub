@@ -107,6 +107,26 @@ public class NotificationEventServiceImpl implements NotificationEventService {
 
     @Override
     @Transactional
+    public void notifyOrderCompleteRevoked(Long orderId, Long demandId, Long operatorId, Long targetUserId) {
+        saveNotification(targetUserId, MessageType.ORDER_NOTIFICATION,
+            "对方撤销了完成确认",
+            "对方撤销了完成确认，订单编号：" + orderId,
+            orderId);
+        logger.info("撤销完成确认通知已发送: orderId={}, targetUserId={}", orderId, targetUserId);
+    }
+
+    @Override
+    @Transactional
+    public void notifyOrderCancelRequestRevoked(Long orderId, Long demandId, Long operatorId, Long targetUserId) {
+        saveNotification(targetUserId, MessageType.ORDER_NOTIFICATION,
+            "对方撤销了取消申请",
+            "对方撤销了取消申请，订单编号：" + orderId,
+            orderId);
+        logger.info("撤销取消申请通知已发送: orderId={}, targetUserId={}", orderId, targetUserId);
+    }
+
+    @Override
+    @Transactional
     public void notifyReviewCreated(Long reviewId, Long orderId, Long fromUserId, Long toUserId) {
         saveNotification(toUserId, MessageType.ORDER_NOTIFICATION,
             "收到新评价",
@@ -180,6 +200,48 @@ public class NotificationEventServiceImpl implements NotificationEventService {
             "纠纷裁定结果", content, disputeId);
 
         logger.info("纠纷裁定通知已发送: disputeId={}, decision={}", disputeId, decision);
+    }
+
+    @Override
+    @Transactional
+    public void notifyOrderReviewExpired(Long orderId, Long nonReviewerId, Long reviewerId) {
+        // 通知未评价方：评价已截止，信用已惩罚
+        saveNotification(nonReviewerId, MessageType.ORDER_NOTIFICATION,
+            "评价已截止",
+            "订单" + orderId + "的评价已超过48小时，系统已自动截止并对您进行信用惩罚，请及时完成评价以维护信用",
+            orderId);
+
+        // 通知已评价方：评价已截止，已获得基础分补偿
+        saveNotification(reviewerId, MessageType.ORDER_NOTIFICATION,
+            "评价已截止",
+            "订单" + orderId + "因对方未在48小时内完成评价，系统已自动截止，您已获得基础信用分补偿",
+            orderId);
+
+        logger.info("评价过期自动截止通知已发送: orderId={}, nonReviewerId={}, reviewerId={}",
+            orderId, nonReviewerId, reviewerId);
+    }
+
+    @Override
+    @Transactional
+    public void notifyOrderReviewReminder(Long orderId, Long userId, java.time.LocalDateTime deadline) {
+        java.time.Duration remaining = java.time.Duration.between(java.time.LocalDateTime.now(), deadline);
+        long days = remaining.toDays();
+        long hours = remaining.toHours() % 24;
+
+        String timeStr;
+        if (days > 0) {
+            timeStr = days + "天" + hours + "小时";
+        } else {
+            timeStr = hours + "小时";
+        }
+
+        String content = "订单" + orderId + "还未评价，请尽快评价，"
+            + "若在" + timeStr + "后还未评价，将自动截止，并做出信用惩罚";
+
+        saveNotification(userId, MessageType.ORDER_NOTIFICATION,
+            "评价截止提醒", content, orderId);
+
+        logger.info("评价截止提醒通知已发送: orderId={}, userId={}", orderId, userId);
     }
 
     @Override

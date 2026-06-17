@@ -385,7 +385,7 @@ function handleRegisterCancel() {
 
 <style scoped>
 .auth-page {
-  flex: 1;
+  min-height: 100%;
   display: grid;
   place-items: center;
   padding: 24px;

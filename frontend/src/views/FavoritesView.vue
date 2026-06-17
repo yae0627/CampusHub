@@ -15,6 +15,7 @@ import { useRouter, useRoute } from "vue-router";
 import PageLayout from "../components/PageLayout.vue";
 import ContentCard from "../components/ContentCard.vue";
 import PageHeader from "../components/PageHeader.vue";
+import BackToTop from "../components/BackToTop.vue";
 import { useContentActions } from "../composables/useContentActions";
 import { useFavorites } from "../composables/useFavorites";
 
@@ -125,11 +126,11 @@ onMounted(() => {
         </template>
       </section>
     </section>
+    <BackToTop />
   </PageLayout>
 </template>
 
 <style scoped>
-/* 加载和错误状态样式 */
 .loading-state,
 .error-state {
   min-height: 300px;
@@ -162,208 +163,13 @@ onMounted(() => {
   line-height: 1.5;
 }
 
-/* 收藏卡片网格 */
 .card-grid {
   margin-top: 14px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
+  column-count: auto;
+  column-width: 220px;
+  column-gap: 16px;
 }
 
-.info-card {
-  background: var(--bg-card);
-  border: 1px solid var(--line-default);
-  border-radius: 16px;
-  overflow: hidden;
-  transition: all 0.2s ease;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.info-card:hover {
-  box-shadow: var(--shadow-hover);
-  transform: translateY(-4px);
-}
-
-.favorite-toggle {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(4px);
-  border-radius: 50%;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: all 0.2s ease;
-  color: #94a3b8;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.favorite-toggle:hover {
-  transform: scale(1.1);
-  background: white;
-  color: var(--warning);
-}
-
-.star-icon--filled {
-  fill: var(--warning);
-  stroke: var(--warning);
-}
-
-.cover {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  background: var(--bg-soft);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.cover-empty {
-  font-size: 0.8rem;
-  color: var(--color-primary-hover);
-  opacity: 0.6;
-}
-
-.cover-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: var(--bg-soft);
-}
-
-.author-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 4px;
-}
-
-.author-avatar {
-  width: 20px;
-  height: 20px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary-hover);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.author-name {
-  font-size: 0.75rem;
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.detail {
-  padding: 4px 12px 12px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  cursor: pointer;
-}
-
-.title {
-  margin: 0 0 8px;
-  font-size: 0.95rem;
-  color: var(--color-heading);
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.demand-meta,
-.info-meta {
-  margin-top: auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.8rem;
-}
-
-.reward {
-  margin: 0;
-  color: var(--color-primary-hover);
-  font-weight: 700;
-}
-
-.meta-right {
-  color: var(--color-text);
-  font-size: 0.75rem;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary-hover);
-  transition: all 0.2s ease;
-}
-
-.fav-card__star {
-  border: 0;
-  background: transparent;
-  color: var(--warning);
-  font-size: 1.1rem;
-  cursor: pointer;
-  padding: 0;
-  transition:
-    transform 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.fav-card__star:hover:not(:disabled) {
-  transform: scale(1.2);
-}
-
-.fav-card__star:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.fav-card__title {
-  margin: 10px 0 0;
-  color: var(--color-heading);
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.fav-card__meta {
-  margin-top: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: 0.82rem;
-  color: var(--color-text);
-}
-
-.fav-card__reward {
-  color: var(--warning);
-  font-weight: 700;
-}
-
-/* 空列表提示 */
 .empty-tip {
   text-align: center;
   color: var(--color-text);
@@ -371,17 +177,16 @@ onMounted(() => {
   font-size: 0.95rem;
 }
 
-/* 标签页按钮样式 */
 .chip-row {
   margin-top: 12px;
   display: flex;
   gap: 8px;
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
   .card-grid {
-    grid-template-columns: 1fr;
+    column-width: 100%;
+    column-count: 1;
   }
 }
 </style>

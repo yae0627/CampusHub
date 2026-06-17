@@ -1,4 +1,4 @@
-import { computed } from "vue";
+import { toChineseCampus } from "../utils/campusConverter";
 
 /**
  * useContentMapper - 统一内容数据映射逻辑
@@ -17,7 +17,8 @@ export function useContentMapper() {
       tag: (item.tags || [])[0] || "",
       title: item.title || "",
       reward: item.reward ? `${item.reward}元` : "面议",
-      location: item.location || item.campus || "",
+      campus: toChineseCampus(item.campus) || "",
+      location: item.location || "",
       publishedAt: item.createdDate || "",
       deadline: item.deadline || "",
       author: item.authorName || `用户${item.authorId}`,
@@ -82,6 +83,7 @@ export function useContentMapper() {
       takerId: item.takerId,
       takerName: item.takerName,
       author: item.publisherId === currentUserId ? "我的发布" : "我的接单",
+      pendingReviewDate: item.pendingReviewDate || null,
       image: "",
       favorite: false,
     };

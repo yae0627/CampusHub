@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import java.util.List;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -85,6 +86,35 @@ public class OrderController {
         Long currentUserId = requireCurrentUserId(authorizationHeader);
         orderApplicationService.cancelOrder(currentUserId, orderId);
         return ResponseEntity.ok(ApiResponse.success("申请取消成功", null));
+    }
+
+    @PutMapping("/{orderId}/revoke-complete")
+    public ResponseEntity<ApiResponse<Void>> revokeComplete(
+        @PathVariable Long orderId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        orderApplicationService.revokeComplete(currentUserId, orderId);
+        return ResponseEntity.ok(ApiResponse.success("撤销完成确认成功", null));
+    }
+
+    @PutMapping("/{orderId}/revoke-cancel")
+    public ResponseEntity<ApiResponse<Void>> revokeCancel(
+        @PathVariable Long orderId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        orderApplicationService.revokeCancel(currentUserId, orderId);
+        return ResponseEntity.ok(ApiResponse.success("撤销取消申请成功", null));
+    }
+
+    @GetMapping("/pending-review-reminders")
+    public ResponseEntity<ApiResponse<List<OrderDetailResponse>>> checkPendingReviewReminders(
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        List<OrderDetailResponse> reminders = orderApplicationService.checkPendingReviewReminders(currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("检查待评价提醒完成", reminders));
     }
 
     private Long requireCurrentUserId(String authorizationHeader) {

@@ -15,7 +15,7 @@ import PageLayout from "../components/PageLayout.vue";
 import { useOrderOperations } from "../composables/useOrderOperations";
 import { useDialog } from "../composables/useDialog";
 import { getCurrentUser } from "../services/httpClient";
-import { Comment } from "@icon-park/vue-next";
+import { Comment, BalanceTwo } from "@icon-park/vue-next";
 
 const { toast, confirm } = useDialog();
 
@@ -25,6 +25,7 @@ const currentUserId = computed(() => getCurrentUser()?.userId);
 const {
   orderDetail,
   orderReviews,
+  existingDispute,
   loading,
   error,
   submitLocked,
@@ -37,7 +38,20 @@ const {
   applyCancel: applyCancelAction,
   completeOrderAction,
   submitReview: submitReviewAction,
+  createDisputeAction,
+  revokeCompleteAction,
+  revokeCancelAction,
+  updateReviewAction,
+  deleteReviewAction,
 } = useOrderOperations();
+
+const showDisputeForm = ref(false);
+const disputeReason = ref("");
+
+// 评价编辑
+const editingReviewId = ref(null);
+const editReviewScore = ref(5);
+const editReviewContent = ref("");
 
 function contactUser(userId) {
   router.push(`/messages/${userId}`);
@@ -46,6 +60,11 @@ function contactUser(userId) {
 // ===== 用户交互状态 (UI 专用) =====
 const score = ref(5);
 const reviewContent = ref("");
+
+const hasRated = computed(() => {
+  if (!orderReviews.value || !currentUserId.value) return false;
+  return orderReviews.value.some((r) => String(r.fromUserId) === String(currentUserId.value));
+});
 
 // ===== 生命周期 =====
 onMounted(() => {
@@ -73,6 +92,84 @@ async function handleComplete() {
   }
 }
 
+const canDispute = computed(() => {
+  if (!isOrderParty.value || !orderDetail.value) return false;
+  if (existingDispute.value) return false;
+  const s = orderDetail.value.status;
+  return s !== "IN_DISPUTE";
+});
+
+async function handleCreateDispute() {
+  if (!disputeReason.value.trim()) return;
+  const ok = await confirm("确定要对该订单发起纠纷吗？纠纷发起后将由管理员介入处理。", { title: "发起纠纷", danger: true });
+  if (!ok) return;
+  try {
+    await createDisputeAction(disputeReason.value);
+    disputeReason.value = "";
+    showDisputeForm.value = false;
+    toast("纠纷已发起，请等待管理员处理", "success");
+  } catch (err) {
+    toast("发起纠纷失败：" + err.message, "error");
+  }
+}
+
+async function handleRevokeComplete() {
+  const ok = await confirm("确定要撤销完成确认吗？", { title: "撤销确认完成" });
+  if (!ok) return;
+  try {
+    await revokeCompleteAction();
+    toast("已撤销完成确认", "success");
+  } catch (err) {
+    toast("撤销失败：" + err.message, "error");
+  }
+}
+
+async function handleRevokeCancel() {
+  const ok = await confirm("确定要撤销取消申请吗？", { title: "撤销取消申请" });
+  if (!ok) return;
+  try {
+    await revokeCancelAction();
+    toast("已撤销取消申请", "success");
+  } catch (err) {
+    toast("撤销失败：" + err.message, "error");
+  }
+}
+
+function startEditReview(review) {
+  editingReviewId.value = review.reviewId;
+  editReviewScore.value = review.score || 5;
+  editReviewContent.value = review.content || "";
+}
+
+function cancelEditReview() {
+  editingReviewId.value = null;
+}
+
+async function handleUpdateReview() {
+  if (!editReviewContent.value.trim()) return;
+  try {
+    await updateReviewAction(editingReviewId.value, {
+      score: Number(editReviewScore.value) || 5,
+      content: editReviewContent.value.trim(),
+    });
+    editingReviewId.value = null;
+    toast("评价已更新", "success");
+  } catch (err) {
+    toast("更新失败：" + err.message, "error");
+  }
+}
+
+async function handleDeleteReview(reviewId) {
+  const ok = await confirm("确定要删除评价吗？", { title: "删除评价", danger: true });
+  if (!ok) return;
+  try {
+    await deleteReviewAction(reviewId);
+    toast("评价已删除", "success");
+  } catch (err) {
+    toast("删除失败：" + err.message, "error");
+  }
+}
+
 async function handleSubmitReview() {
   if (!reviewContent.value.trim()) return;
 
@@ -86,7 +183,7 @@ async function handleSubmitReview() {
       score: finalScore,
       content: reviewContent.value.trim(),
     });
-    reviewContent.value = ""; // 清空输入
+    reviewContent.value = "";
   } catch (err) {
     toast("提交评价失败：" + err.message, "error");
   }
@@ -259,7 +356,26 @@ async function handleSubmitReview() {
                       }}</span>
                     </div>
                   </div>
-                  <p class="rev-text">{{ rev.content }}</p>
+                  <p v-if="editingReviewId !== rev.reviewId" class="rev-text">{{ rev.content }}</p>
+                  <div v-else class="edit-review-form">
+                    <div class="score-input-group">
+                      <input
+                        v-model.number="editReviewScore"
+                        type="number" min="0" max="5" step="0.1"
+                        class="score-input"
+                        @blur="editReviewScore = Number(Number(editReviewScore).toFixed(1))"
+                      />
+                    </div>
+                    <textarea v-model="editReviewContent" class="textarea-line"></textarea>
+                    <div class="edit-review-actions">
+                      <button class="primary-button" @click="handleUpdateReview" :disabled="submitLocked">保存</button>
+                      <button class="secondary-button" @click="cancelEditReview">取消</button>
+                    </div>
+                  </div>
+                  <div v-if="rev.fromUserId === currentUserId && editingReviewId !== rev.reviewId && status !== '已完成'" class="review-own-actions">
+                    <button class="text-btn" @click="startEditReview(rev)">编辑</button>
+                    <button class="text-btn text-btn--danger" @click="handleDeleteReview(rev.reviewId)">删除</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -344,37 +460,109 @@ async function handleSubmitReview() {
               </div>
             </div>
 
+            <!-- 纠纷入口：任何阶段均可发起 -->
+            <div class="action-section" v-if="canDispute">
+              <div class="action-card glass-card">
+                <h3 class="card-title">纠纷处理</h3>
+                <p v-if="existingDispute" class="dispute-existing">
+                  该订单已有纠纷 #{{ existingDispute.disputeId }}（{{ existingDispute.status }}）
+                </p>
+                <template v-else>
+                  <button
+                    v-if="!showDisputeForm"
+                    class="danger-button full-width"
+                    type="button"
+                    @click="showDisputeForm = true"
+                  >
+                    <BalanceTwo size="16" style="vertical-align: middle; transform: translateY(2.5px)" />
+                    发起纠纷
+                  </button>
+                  <div v-else class="dispute-form">
+                    <textarea
+                      v-model="disputeReason"
+                      class="textarea-line"
+                      placeholder="请描述纠纷原因..."
+                    ></textarea>
+                    <div class="dispute-form-actions">
+                      <button
+                        class="danger-button"
+                        type="button"
+                        @click="handleCreateDispute"
+                        :disabled="submitLocked || !disputeReason.trim()"
+                      >
+                        确认发起
+                      </button>
+                      <button
+                        class="secondary-button"
+                        type="button"
+                        @click="showDisputeForm = false"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
             <div
               class="action-section"
               v-if="
                 status === '进行中' ||
-                (status === '待评价' && !orderDetail.rated)
+                (status === '待评价' && !hasRated)
               "
             >
               <div class="action-card glass-card">
                 <h3 class="card-title">订单操作</h3>
 
                 <div class="action-buttons-vertical" v-if="status === '进行中'">
-                  <button
-                    class="primary-button full-width"
-                    type="button"
-                    @click="handleComplete"
-                    :disabled="submitLocked"
-                  >
-                    确认完成订单
-                  </button>
-                  <button
-                    class="secondary-button full-width"
-                    type="button"
-                    @click="handleCancel"
-                    :disabled="submitLocked"
-                  >
-                    申请取消订单
-                  </button>
+                  <template v-if="!orderDetail.myComplete">
+                    <button
+                      class="primary-button full-width"
+                      type="button"
+                      @click="handleComplete"
+                      :disabled="submitLocked"
+                    >
+                      确认完成订单
+                    </button>
+                  </template>
+                  <template v-else>
+                    <div class="confirmed-notice">已确认完成 ✓</div>
+                    <button
+                      class="secondary-button full-width"
+                      type="button"
+                      @click="handleRevokeComplete"
+                      :disabled="submitLocked"
+                    >
+                      撤销完成确认
+                    </button>
+                  </template>
+
+                  <template v-if="!orderDetail.myCancel">
+                    <button
+                      class="secondary-button full-width"
+                      type="button"
+                      @click="handleCancel"
+                      :disabled="submitLocked"
+                    >
+                      申请取消订单
+                    </button>
+                  </template>
+                  <template v-else>
+                    <div class="confirmed-notice">已申请取消</div>
+                    <button
+                      class="secondary-button full-width"
+                      type="button"
+                      @click="handleRevokeCancel"
+                      :disabled="submitLocked"
+                    >
+                      撤销取消申请
+                    </button>
+                  </template>
                 </div>
 
                 <div
-                  v-if="status === '待评价' && !orderDetail.rated"
+                  v-if="status === '待评价' && !hasRated"
                   class="review-form"
                 >
                   <p class="review-label">评价合作体验</p>
@@ -934,6 +1122,80 @@ async function handleSubmitReview() {
   border-color: var(--color-primary);
   background: white;
   box-shadow: 0 0 0 4px var(--color-primary-soft);
+}
+
+.dispute-existing {
+  font-size: 0.9rem;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.dispute-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dispute-form .textarea-line {
+  min-height: 100px;
+}
+
+.dispute-form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.confirmed-notice {
+  text-align: center;
+  padding: 8px;
+  font-size: 0.85rem;
+  color: var(--color-text-soft);
+  background: var(--bg-soft);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.review-own-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.text-btn {
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.text-btn--danger {
+  color: var(--error);
+}
+
+.text-btn:hover {
+  text-decoration: underline;
+}
+
+.edit-review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.edit-review-form .score-input {
+  width: 120px;
+}
+
+.edit-review-form .textarea-line {
+  min-height: 60px;
+}
+
+.edit-review-actions {
+  display: flex;
+  gap: 8px;
 }
 
 /* 评价展示样式 */

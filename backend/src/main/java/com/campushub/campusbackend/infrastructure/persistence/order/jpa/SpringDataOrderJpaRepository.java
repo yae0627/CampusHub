@@ -1,6 +1,7 @@
 package com.campushub.campusbackend.infrastructure.persistence.order.jpa;
 
 import com.campushub.campusbackend.domain.order.enums.OrderStatus;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -70,4 +71,18 @@ public interface SpringDataOrderJpaRepository extends JpaRepository<OrderJpaEnti
     @Query("SELECT COUNT(o) FROM OrderJpaEntity o WHERE (o.clientId = :userId OR o.providerId = :userId) " +
         "AND (:status IS NULL OR o.status = :status)")
     long countByUserId(@Param("userId") Long userId, @Param("status") OrderStatus status);
+
+    /**
+     * 查询用户在待评价状态下的订单。
+     */
+    @Query("SELECT o FROM OrderJpaEntity o WHERE (o.clientId = :userId OR o.providerId = :userId) " +
+        "AND o.status = 'PENDING_REVIEW'")
+    List<OrderJpaEntity> findPendingReviewByUserId(@Param("userId") Long userId);
+
+    /**
+     * 查询所有已过期的待评价订单（pendingReviewDate + 48h < 当前时间）。
+     */
+    @Query("SELECT o FROM OrderJpaEntity o WHERE o.status = 'PENDING_REVIEW' " +
+        "AND o.pendingReviewDate IS NOT NULL AND o.pendingReviewDate < :deadline")
+    List<OrderJpaEntity> findExpiredPendingReviews(@Param("deadline") java.time.LocalDateTime deadline);
 }

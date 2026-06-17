@@ -16,6 +16,7 @@ public class OrderDetailResponse {
     private LocalDateTime createdDate;
     private LocalDateTime deadline;
     private LocalDateTime completedDate;
+    private LocalDateTime pendingReviewDate;
     private String publisherId;
     private String publisherName;
     private String takerId;
@@ -24,6 +25,8 @@ public class OrderDetailResponse {
     private boolean peerCancel;
     private boolean myComplete;
     private boolean peerComplete;
+    private boolean myReviewed;
+    private boolean peerReviewed;
 
     public Long getOrderId() {
         return orderId;
@@ -97,6 +100,14 @@ public class OrderDetailResponse {
         this.completedDate = completedDate;
     }
 
+    public LocalDateTime getPendingReviewDate() {
+        return pendingReviewDate;
+    }
+
+    public void setPendingReviewDate(LocalDateTime pendingReviewDate) {
+        this.pendingReviewDate = pendingReviewDate;
+    }
+
     public String getPublisherId() {
         return publisherId;
     }
@@ -159,5 +170,21 @@ public class OrderDetailResponse {
 
     public void setPeerComplete(boolean peerComplete) {
         this.peerComplete = peerComplete;
+    }
+
+    public boolean isMyReviewed() {
+        return myReviewed;
+    }
+
+    public void setMyReviewed(boolean myReviewed) {
+        this.myReviewed = myReviewed;
+    }
+
+    public boolean isPeerReviewed() {
+        return peerReviewed;
+    }
+
+    public void setPeerReviewed(boolean peerReviewed) {
+        this.peerReviewed = peerReviewed;
     }
 }

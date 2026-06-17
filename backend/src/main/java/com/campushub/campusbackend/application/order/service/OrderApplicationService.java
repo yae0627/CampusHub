@@ -101,4 +101,28 @@ public interface OrderApplicationService {
      * @param requestId 请求ID
      */
     void cancelOrderRequest(Long currentUserId, Long requestId);
+
+    /**
+     * 撤销确认完成。
+     *
+     * @param currentUserId 当前用户ID
+     * @param orderId 订单ID
+     */
+    void revokeComplete(Long currentUserId, Long orderId);
+
+    /**
+     * 撤销取消申请。
+     *
+     * @param currentUserId 当前用户ID
+     * @param orderId 订单ID
+     */
+    void revokeCancel(Long currentUserId, Long orderId);
+
+    /**
+     * 检查当前用户是否有待评价的订单，并发布评价提醒事件。
+     *
+     * @param currentUserId 当前用户ID
+     * @return 待评价订单的提醒列表（含截止时间）
+     */
+    List<OrderDetailResponse> checkPendingReviewReminders(Long currentUserId);
 }

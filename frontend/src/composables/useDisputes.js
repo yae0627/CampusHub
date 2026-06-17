@@ -2,7 +2,7 @@ import { ref, onMounted, watch, computed } from "vue";
 import { disputeApi } from "../services/disputeApi";
 
 export function useDisputes() {
-  const activeTab = ref("my"); // 'my' | 'all'
+  const activeTab = ref("all"); // 'all' | 'my'
   const displayStatus = ref("ongoing"); // 'ongoing' | 'ended'
   const searchKeyword = ref(""); // 搜索关键词
   const allDisputes = ref([]); // 所有纠纷数据（一次性获取）

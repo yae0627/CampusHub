@@ -4,6 +4,7 @@ import com.campushub.campusbackend.domain.comment.repository.CommentRepository;
 import com.campushub.campusbackend.domain.content.repository.ContentRepository;
 import com.campushub.campusbackend.domain.dispute.event.DisputeCompletedEvent;
 import com.campushub.campusbackend.domain.order.event.OrderCompletedEvent;
+import com.campushub.campusbackend.domain.order.event.OrderReviewExpiredEvent;
 import com.campushub.campusbackend.domain.report.event.ReportAdjudicateEvent;
 import com.campushub.campusbackend.domain.report.enums.ReportTargetType;
 import com.campushub.campusbackend.domain.content.enums.ContentType;
@@ -86,6 +87,26 @@ public class CreditUpdateEventListener {
             logger.error("处理 OrderCompletedEvent 失败: 订单ID={}", 
                 event.getOrderId(), e);
             // 记录错误但不抛出异常，避免影响订单完成流程
+        }
+    }
+
+    /**
+     * 处理评价过期事件。
+     * 对未评价方进行信用惩罚，对已评价方进行基础分补偿。
+     */
+    @EventListener
+    public void onOrderReviewExpired(OrderReviewExpiredEvent event) {
+        try {
+            logger.info("处理 OrderReviewExpiredEvent: 订单ID={}, 未评价方={}, 已评价方={}",
+                event.getOrderId(), event.getNonReviewerId(), event.getReviewerId());
+
+            creditUpdateService.updateCreditByReviewExpiry(
+                event.getNonReviewerId(), event.getReviewerId(), event.getOrderId());
+
+            logger.info("评价过期信用处理完成: 订单ID={}", event.getOrderId());
+        } catch (Exception e) {
+            logger.error("处理 OrderReviewExpiredEvent 失败: 订单ID={}",
+                event.getOrderId(), e);
         }
     }
 

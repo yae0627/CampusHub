@@ -99,7 +99,7 @@ function readAsBase64(file) {
         :disabled="uploading"
         @click="triggerPick"
       >
-        <Plus size="20" />
+        <Plus size="28" />
       </button>
     </div>
     <span v-if="uploading" class="uploading-hint">上传中...</span>
@@ -129,8 +129,8 @@ function readAsBase64(file) {
 
 .thumb-item {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid var(--line-default);
@@ -157,8 +157,8 @@ function readAsBase64(file) {
 }
 
 .thumb-add {
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   border-radius: 8px;
   border: 1px dashed var(--line-default);
   background: var(--bg-soft);

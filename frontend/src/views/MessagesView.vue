@@ -1,8 +1,8 @@
 <script setup>
-import { onMounted, ref, computed } from "vue";
+import { onMounted, ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import PageHeader from "../components/PageHeader.vue";
-import SearchInput from "../components/SearchInput.vue";
+import BackToTop from "../components/BackToTop.vue";
 import { TransactionOrder, Level, BalanceTwo, Config } from "@icon-park/vue-next";
 import {
   getConversations,
@@ -95,8 +95,7 @@ function truncate(msg, maxLength = 30) {
 }
 
 async function handleSearch(keyword) {
-  searchKeyword.value = keyword;
-  const kw = keyword.trim();
+  const kw = (keyword || searchKeyword.value || "").trim();
   if (kw) {
     isSearching.value = true;
     try {
@@ -110,6 +109,14 @@ async function handleSearch(keyword) {
     searchResults.value = [];
   }
 }
+
+let searchTimer = null;
+watch(searchKeyword, (kw) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    handleSearch(kw);
+  }, 300);
+});
 
 async function fetchData() {
   loading.value = true;
@@ -167,23 +174,18 @@ onMounted(() => fetchData());
         <button class="secondary-button" @click="fetchData">重新加载</button>
       </section>
 
-      <template v-else>
-        <PageHeader :title="'消息中心'" :show-search="false" />
-
-        <!-- 搜索框 -->
-        <section class="glass-card search-section">
-          <SearchInput
-            v-model="searchKeyword"
-            placeholder="输入昵称或学号搜索用户..."
-            @search="handleSearch"
-          />
-        </section>
+      <section v-else class="glass-card">
+        <PageHeader
+          title="消息中心"
+          v-model="searchKeyword"
+          placeholder="输入昵称或学号搜索用户..."
+          @search="handleSearch"
+        />
 
         <!-- 搜索结果：两栏布局 -->
         <template v-if="isSearching">
           <div class="search-two-col">
-            <!-- 左栏：用户 -->
-            <section class="glass-card search-col">
+            <div class="search-col">
               <h3 class="col-title">用户</h3>
               <div v-if="searchResults.length > 0" class="user-result-list">
                 <div
@@ -204,10 +206,9 @@ onMounted(() => fetchData());
                 </div>
               </div>
               <p v-else class="empty-tip">暂无匹配用户</p>
-            </section>
+            </div>
 
-            <!-- 右栏：聊天记录 -->
-            <section class="glass-card search-col">
+            <div class="search-col">
               <h3 class="col-title">聊天记录</h3>
               <div v-if="filteredConversations.length > 0" class="conv-list">
                 <div
@@ -232,14 +233,13 @@ onMounted(() => fetchData());
                 </div>
               </div>
               <p v-else class="empty-tip">暂无相关聊天</p>
-            </section>
+            </div>
           </div>
         </template>
 
         <!-- 默认视图：系统通知 + 聊天 -->
         <template v-else>
-          <!-- 系统通知 -->
-          <section class="glass-card notif-section">
+          <section class="notif-section">
             <h3 class="col-title">系统通知</h3>
             <div class="notif-tabs">
               <button
@@ -271,8 +271,7 @@ onMounted(() => fetchData());
             </div>
           </section>
 
-          <!-- 私聊 -->
-          <section class="glass-card conv-section">
+          <section class="conv-section">
             <h3 class="col-title">
               私聊
               <span v-if="totalUnreadCount > 0" class="unread-badge">{{ totalUnreadCount }}条未读</span>
@@ -302,8 +301,9 @@ onMounted(() => fetchData());
             <p v-else class="empty-tip">暂无聊天</p>
           </section>
         </template>
-      </template>
+      </section>
     </section>
+    <BackToTop />
   </PageLayout>
 </template>
 
@@ -327,10 +327,6 @@ onMounted(() => fetchData());
   color: var(--color-text);
 }
 
-.search-section {
-  margin-bottom: 16px;
-}
-
 .col-title {
   margin: 0 0 16px;
   font-size: 1rem;
@@ -350,15 +346,15 @@ onMounted(() => fetchData());
   font-weight: 600;
 }
 
-/* 系统通知 */
 .notif-section {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .notif-tabs {
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
 }
 
 .notif-tab {
@@ -367,7 +363,7 @@ onMounted(() => fetchData());
   gap: 6px;
   padding: 8px 14px;
   border: 1px solid var(--line-default);
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--bg-card);
   color: var(--color-text);
   font-size: 0.85rem;
@@ -382,9 +378,9 @@ onMounted(() => fetchData());
 }
 
 .notif-tab--active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary);
+  color: white;
 }
 
 .tab-badge {
@@ -438,7 +434,6 @@ onMounted(() => fetchData());
   opacity: 0.7;
 }
 
-/* 搜索两栏 */
 .search-two-col {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -447,9 +442,11 @@ onMounted(() => fetchData());
 
 .search-col {
   min-height: 200px;
+  padding: 16px;
+  background: var(--bg-soft);
+  border-radius: 12px;
 }
 
-/* 用户搜索结果 */
 .user-result-list {
   display: flex;
   flex-direction: column;
@@ -461,7 +458,7 @@ onMounted(() => fetchData());
   align-items: center;
   gap: 12px;
   padding: 12px;
-  background: var(--bg-soft);
+  background: var(--bg-card);
   border-radius: 10px;
 }
 
@@ -500,10 +497,9 @@ onMounted(() => fetchData());
   min-height: 32px;
 }
 
-/* 对话列表 */
-.conv-section,
-.search-col {
-  margin-bottom: 16px;
+.conv-section {
+  border-top: 1px solid var(--line-default);
+  padding-top: 20px;
 }
 
 .conv-list {
@@ -516,7 +512,7 @@ onMounted(() => fetchData());
   align-items: center;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-default);
   cursor: pointer;
   transition: background 0.2s;
 }
@@ -607,9 +603,6 @@ onMounted(() => fetchData());
 @media (max-width: 768px) {
   .search-two-col {
     grid-template-columns: 1fr;
-  }
-  .notif-tabs {
-    flex-wrap: wrap;
   }
 }
 </style>
