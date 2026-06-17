@@ -1,0 +1,51 @@
+server:
+  port: 8080 # 后端运行的端口
+
+spring:
+  application:
+    name: backend
+
+  datasource:
+    # 1. 数据库类型、本地地址 (localhost) 以及我们刚建的库名 (campushub)
+    url: jdbc:mysql://localhost:3306/campushub?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    # 2. 默认的管理员用户名
+    username: root
+    password: bzsz0627
+    # 4. MySQL 8.0+ 固定的驱动程序名称
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  sql:
+    init:
+      mode: never
+
+app:
+  security:
+    jwt:
+      secret: campus-hub-jwt-secret-key-2025-min-32-chars
+      expiration-seconds: 7200
+  image:
+    storage-dir: ./localstorage/images
+    public-base-url: /localstorage/images
+
+# 异步线程池配置
+async:
+  thread-pool:
+    view-count:
+      # 核心线程数：保留的线程数，即使空闲也不会销毁
+      core-pool-size: 2
+      # 最大线程数：线程池最多能创建的线程数
+      max-pool-size: 4
+      # 队列容量：任务队列的大小，超过时触发拒绝策略
+      queue-capacity: 100
+      # 是否在 Spring 容器关闭时等待所有任务完成（true 时会等待所有任务执行完毕）
+      wait-for-tasks-to-complete-on-shutdown: true
+      # 等待任务完成的最大时间（秒），超时后强制关闭线程池
+      await-termination-seconds: 60

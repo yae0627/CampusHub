@@ -1,0 +1,102 @@
+/* color palette from <https://github.com/vuejs/theme> */
+:root {
+  /* Brand */
+  --brand-100: #f0f4fc;
+  --brand-500: #6f1d5f;
+  --brand-600: #511246;
+  --brand-accent: #902685;
+
+  /* Neutral */
+  --bg-page: #f7f7f9;
+  --bg-soft: #f2f0f8;
+  --bg-mute: #ece9f3;
+  --bg-card: #ffffff;
+  --line-default: #e6e7eb;
+  --line-strong: #c9c2d7;
+  --text-primary: #1f2430;
+  --text-secondary: #667085;
+
+  /* Semantic */
+  --success: #12b76a;
+  --warning: #f79009;
+  --error: #d92d20;
+  --success-soft: #ecfdf3;
+  --success-border: #b4ebc8;
+  --success-text: #12643a;
+  --error-soft: #fff1f2;
+  --error-border: #ffc7cd;
+  --error-text: #9b1d2a;
+  --text-inverse: #ffffff;
+  --overlay-mask: rgba(18, 24, 42, 0.45);
+  --surface-card-translucent: rgba(255, 255, 255, 0.82);
+  --surface-card-elevated: rgba(255, 255, 255, 0.96);
+
+  /* Effects */
+  --shadow-card: 0 24px 58px rgba(37, 57, 95, 0.14);
+  --shadow-panel: 0 18px 30px rgba(42, 60, 92, 0.12);
+  --shadow-strong: 0 26px 60px rgba(37, 57, 95, 0.16);
+  --shadow-primary: 0 12px 20px rgba(111, 44, 143, 0.22);
+  --focus-ring: 0 0 0 4px rgba(111, 44, 143, 0.14);
+
+  /* Surface gradients */
+  --surface-glow-top: rgba(207, 193, 232, 0.8);
+  --surface-glow-bottom: rgba(255, 233, 212, 0.8);
+  --surface-gradient-start: #ffffff;
+  --surface-gradient-mid: #f6edf5;
+  --surface-gradient-end: #fbf7fc;
+
+  /* Semantic aliases used by existing pages */
+  --color-background: var(--bg-page);
+  --color-background-soft: var(--bg-soft);
+  --color-background-mute: var(--bg-mute);
+  --color-border: rgba(31, 36, 48, 0.12);
+  --color-border-hover: rgba(31, 36, 48, 0.24);
+  --color-heading: var(--text-primary);
+  --color-text: var(--text-secondary);
+  --color-primary: var(--brand-500);
+  --color-primary-hover: var(--brand-600);
+  --color-primary-soft: var(--brand-100);
+  --section-gap: 160px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  font-weight: normal;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--color-text);
+  background: var(--color-background);
+  transition:
+    color 0.5s,
+    background-color 0.5s;
+  line-height: 1.6;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 15px;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+input {
+  color: inherit;
+}
+
+*::selection {
+  background: rgba(111, 44, 143, 0.18);
+}
