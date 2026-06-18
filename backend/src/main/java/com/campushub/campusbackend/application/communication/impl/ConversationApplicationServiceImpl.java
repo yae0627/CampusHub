@@ -5,13 +5,17 @@ import com.campushub.campusbackend.application.communication.dto.response.Conver
 import com.campushub.campusbackend.application.communication.dto.response.MessagePageResponse;
 import com.campushub.campusbackend.application.communication.dto.response.MessageResponse;
 import com.campushub.campusbackend.application.communication.service.ConversationApplicationService;
+import com.campushub.campusbackend.application.image.dto.response.ImageItemResponse;
 import com.campushub.campusbackend.application.notification.dto.response.UnreadCountResponse;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
+import com.campushub.campusbackend.domain.communication.enums.MessageType;
 import com.campushub.campusbackend.domain.communication.model.Conversation;
 import com.campushub.campusbackend.domain.communication.model.Message;
 import com.campushub.campusbackend.domain.communication.repository.ConversationRepository;
 import com.campushub.campusbackend.domain.communication.repository.MessageRepository;
+import com.campushub.campusbackend.domain.image.model.Image;
+import com.campushub.campusbackend.domain.image.repository.ImageRepository;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
 import java.util.ArrayList;
@@ -36,15 +40,18 @@ public class ConversationApplicationServiceImpl implements ConversationApplicati
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final ImageRepository imageRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
     public ConversationApplicationServiceImpl(ConversationRepository conversationRepository,
                                                MessageRepository messageRepository,
                                                UserRepository userRepository,
+                                               ImageRepository imageRepository,
                                                SimpMessagingTemplate messagingTemplate) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
+        this.imageRepository = imageRepository;
         this.messagingTemplate = messagingTemplate;
     }
 
@@ -67,7 +74,8 @@ public class ConversationApplicationServiceImpl implements ConversationApplicati
             .filter(c -> c.getLastMessageId() != null)
             .collect(Collectors.toMap(Conversation::getConversationId,
                 c -> messageRepository.findById(c.getLastMessageId())
-                    .map(Message::getContent).orElse("")));
+                    .map(msg -> msg.getType() == MessageType.IMAGE ? "[图片]" : msg.getContent())
+                    .orElse("")));
 
         List<ConversationResponse> responses = new ArrayList<>();
         for (Conversation c : conversations) {
@@ -112,9 +120,16 @@ public class ConversationApplicationServiceImpl implements ConversationApplicati
         Map<Long, User> userMap = userRepository.findAllByIds(senderIds).stream()
             .collect(Collectors.toMap(User::getUserId, Function.identity()));
 
+        // 批量加载图片详情
+        List<Long> allImageIds = messages.stream()
+            .flatMap(m -> m.getImageIds().stream()).distinct().toList();
+        Map<Long, Image> imageMap = allImageIds.isEmpty() ? Map.of()
+            : imageRepository.findAllByIds(allImageIds).stream()
+                .collect(Collectors.toMap(Image::getImageId, Function.identity()));
+
         List<MessageResponse> items = new ArrayList<>();
         for (Message msg : messages) {
-            items.add(toMessageResponse(msg, userMap));
+            items.add(toMessageResponse(msg, userMap, imageMap));
         }
 
         MessagePageResponse response = new MessagePageResponse();
@@ -176,7 +191,7 @@ public class ConversationApplicationServiceImpl implements ConversationApplicati
         }
     }
 
-    private MessageResponse toMessageResponse(Message msg, Map<Long, User> userMap) {
+    private MessageResponse toMessageResponse(Message msg, Map<Long, User> userMap, Map<Long, Image> imageMap) {
         MessageResponse r = new MessageResponse();
         r.setMessageId(msg.getMessageId());
         r.setSenderId(msg.getSenderId());
@@ -190,6 +205,26 @@ public class ConversationApplicationServiceImpl implements ConversationApplicati
         if (sender != null) {
             r.setSenderName(sender.getNickname());
             r.setSenderAvatar(sender.getAvatarUrl());
+        }
+
+        // 映射图片
+        List<Long> imageIds = msg.getImageIds();
+        if (imageIds != null && !imageIds.isEmpty()) {
+            List<ImageItemResponse> images = new ArrayList<>();
+            for (Long imageId : imageIds) {
+                Image image = imageMap.get(imageId);
+                if (image == null) continue;
+                ImageItemResponse item = new ImageItemResponse();
+                item.setImageId(image.getImageId());
+                item.setUrl(image.getUrl());
+                item.setName(image.getName());
+                item.setSize(image.getSize());
+                item.setMimeType(image.getMimeType());
+                item.setDescription(image.getDescription());
+                item.setUploadedDate(image.getUploadedDate());
+                images.add(item);
+            }
+            r.setImages(images);
         }
         return r;
     }

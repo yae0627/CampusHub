@@ -1,6 +1,8 @@
 package com.campushub.campusbackend.domain.communication.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 import com.campushub.campusbackend.domain.communication.enums.MessageType;
@@ -21,6 +23,7 @@ public class Message {
     private boolean isDeletedByReceiver;
     private LocalDateTime sendTime;
     private LocalDateTime createdDate;
+    private List<Long> imageIds = new ArrayList<>();
 
     public Message() {
         this.type = MessageType.TEXT;
@@ -112,10 +115,10 @@ public class Message {
     }
 
     public void setContent(String content) {
-        if (content == null || content.isBlank()) {
+        if ((content == null || content.isBlank()) && (imageIds == null || imageIds.isEmpty())) {
             throw new IllegalArgumentException("content cannot be blank");
         }
-        this.content = content;
+        this.content = content == null ? "" : content;
     }
 
     public MessageType getType() {
@@ -172,5 +175,13 @@ public class Message {
 
     public void setCreatedDate(LocalDateTime createdDate) {
         this.createdDate = createdDate == null ? LocalDateTime.now() : createdDate;
+    }
+
+    public List<Long> getImageIds() {
+        return imageIds;
+    }
+
+    public void setImageIds(List<Long> imageIds) {
+        this.imageIds = imageIds == null ? new ArrayList<>() : new ArrayList<>(imageIds);
     }
 }

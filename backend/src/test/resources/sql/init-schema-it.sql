@@ -433,8 +433,24 @@ CREATE TABLE `messages` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='消息表';
 
 
+-- ===================================================================
+-- 22. message_images  消息-图片关联表
+-- ===================================================================
+DROP TABLE IF EXISTS `message_images`;
+CREATE TABLE `message_images` (
+    `relation_id`   BIGINT      NOT NULL AUTO_INCREMENT  COMMENT '关联ID（主键）',
+    `message_id`    BIGINT      NOT NULL                 COMMENT '消息ID（关联 messages.message_id）',
+    `image_id`      BIGINT      NOT NULL                 COMMENT '图片ID（关联 images.image_id）',
+    `display_order` INT         NOT NULL DEFAULT 0       COMMENT '图片展示顺序',
+    `created_date`  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`relation_id`),
+    INDEX `idx_message_id` (`message_id`),
+    INDEX `idx_image_id` (`image_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='消息-图片关联表';
+
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ===================================================================
--- 脚本结束（21 张表）
+-- 脚本结束（22 张表）
 -- ===================================================================

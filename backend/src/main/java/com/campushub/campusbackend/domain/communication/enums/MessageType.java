@@ -13,5 +13,7 @@ public enum MessageType {
     /** 系统通知。 */
     SYSTEM_NOTIFICATION,
     /** 冲突通知（纠纷和举报相关）。 */
-    CONFLICT_NOTIFICATION
+    CONFLICT_NOTIFICATION,
+    /** 图片消息（用户聊天）。 */
+    IMAGE
 }

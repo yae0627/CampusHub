@@ -5,6 +5,7 @@ import com.campushub.campusbackend.domain.image.repository.ImageRepository;
 import com.campushub.campusbackend.infrastructure.persistence.image.jpa.ImageJpaEntity;
 import com.campushub.campusbackend.infrastructure.persistence.image.jpa.SpringDataImageJpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
@@ -35,6 +36,16 @@ public class MysqlImageRepository implements ImageRepository {
     @Override
     public void deleteById(Long imageId) {
         jpaRepository.deleteById(imageId);
+    }
+
+    @Override
+    public List<Image> findAllByIds(List<Long> imageIds) {
+        if (imageIds == null || imageIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaRepository.findAllById(imageIds).stream()
+            .map(this::toDomain)
+            .toList();
     }
 
     /**

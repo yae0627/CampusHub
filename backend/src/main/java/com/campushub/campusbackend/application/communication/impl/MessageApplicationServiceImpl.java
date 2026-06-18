@@ -3,6 +3,7 @@ package com.campushub.campusbackend.application.communication.impl;
 import com.campushub.campusbackend.application.communication.dto.request.SendMessageRequest;
 import com.campushub.campusbackend.application.communication.dto.response.MessageResponse;
 import com.campushub.campusbackend.application.communication.service.MessageApplicationService;
+import com.campushub.campusbackend.application.image.dto.response.ImageItemResponse;
 import com.campushub.campusbackend.application.notification.dto.response.UnreadCountResponse;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
@@ -11,11 +12,17 @@ import com.campushub.campusbackend.domain.communication.model.Conversation;
 import com.campushub.campusbackend.domain.communication.model.Message;
 import com.campushub.campusbackend.domain.communication.repository.ConversationRepository;
 import com.campushub.campusbackend.domain.communication.repository.MessageRepository;
+import com.campushub.campusbackend.domain.image.model.Image;
+import com.campushub.campusbackend.domain.image.repository.ImageRepository;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -34,15 +41,18 @@ public class MessageApplicationServiceImpl implements MessageApplicationService 
     private final MessageRepository messageRepository;
     private final ConversationRepository conversationRepository;
     private final UserRepository userRepository;
+    private final ImageRepository imageRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
     public MessageApplicationServiceImpl(MessageRepository messageRepository,
                                           ConversationRepository conversationRepository,
                                           UserRepository userRepository,
+                                          ImageRepository imageRepository,
                                           SimpMessagingTemplate messagingTemplate) {
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
         this.userRepository = userRepository;
+        this.imageRepository = imageRepository;
         this.messagingTemplate = messagingTemplate;
     }
 
@@ -62,6 +72,9 @@ public class MessageApplicationServiceImpl implements MessageApplicationService 
                 return c;
             });
 
+        // 验证图片 ID
+        List<Long> validatedImageIds = validateImageIds(request.getImageIds());
+
         // 创建消息
         MessageType type = MessageType.TEXT;
         if (request.getType() != null) {
@@ -72,8 +85,20 @@ public class MessageApplicationServiceImpl implements MessageApplicationService 
             }
         }
 
-        Message message = Message.create(conversation.getConversationId(), senderId, receiverId, request.getContent());
+        // 自动检测：无文本但有图片时设为 IMAGE 类型
+        boolean hasContent = request.getContent() != null && !request.getContent().isBlank();
+        if (!hasContent && !validatedImageIds.isEmpty()) {
+            type = MessageType.IMAGE;
+        }
+
+        String content = hasContent ? request.getContent() : "";
+        Message message = new Message();
+        message.setConversationId(conversation.getConversationId());
+        message.setSenderId(senderId);
+        message.setReceiverId(receiverId);
+        message.setContent(content);
         message.setType(type);
+        message.setImageIds(validatedImageIds);
         messageRepository.save(message);
 
         // 更新会话最后消息
@@ -208,6 +233,42 @@ public class MessageApplicationServiceImpl implements MessageApplicationService 
         r.setIsRead(message.getIsRead());
         r.setSendTime(message.getSendTime());
         r.setIsRecalled(message.getIsRecalled());
+        r.setImages(toImageResponses(message.getImageIds()));
         return r;
+    }
+
+    private List<Long> validateImageIds(List<Long> imageIds) {
+        if (imageIds == null || imageIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> deduped = imageIds.stream().filter(Objects::nonNull).distinct().toList();
+        List<Image> found = imageRepository.findAllByIds(deduped);
+        if (found.size() != deduped.size()) {
+            throw new BusinessException(ErrorCode.IMAGE_NOT_FOUND);
+        }
+        return imageIds.stream().filter(Objects::nonNull).toList();
+    }
+
+    private List<ImageItemResponse> toImageResponses(List<Long> imageIds) {
+        if (imageIds == null || imageIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Image> imageMap = imageRepository.findAllByIds(imageIds).stream()
+            .collect(Collectors.toMap(Image::getImageId, img -> img));
+        List<ImageItemResponse> items = new ArrayList<>();
+        for (Long imageId : imageIds) {
+            Image image = imageMap.get(imageId);
+            if (image == null) continue;
+            ImageItemResponse item = new ImageItemResponse();
+            item.setImageId(image.getImageId());
+            item.setUrl(image.getUrl());
+            item.setName(image.getName());
+            item.setSize(image.getSize());
+            item.setMimeType(image.getMimeType());
+            item.setDescription(image.getDescription());
+            item.setUploadedDate(image.getUploadedDate());
+            items.add(item);
+        }
+        return items;
     }
 }
