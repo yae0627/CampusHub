@@ -11,9 +11,12 @@ import com.campushub.campusbackend.infrastructure.persistence.report.jpa.SpringD
 import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -42,7 +45,9 @@ public class MysqlReportRepository implements ReportRepository {
 
     @Override
     public Optional<Report> findById(Long reportId) {
-        return jpaRepository.findById(reportId).map(this::toDomain);
+        Optional<Report> result = jpaRepository.findById(reportId).map(this::toDomain);
+        result.ifPresent(r -> r.setImages(loadImageIds(r.getReportId())));
+        return result;
     }
 
     @Override
@@ -106,7 +111,6 @@ public class MysqlReportRepository implements ReportRepository {
         report.setHandlerId(entity.getHandlerId());
         report.setCreatedDate(entity.getCreatedDate());
         report.setHandledDate(entity.getHandledDate());
-        report.setImages(loadImageIds(entity.getReportId()));
         return report;
     }
 
@@ -133,6 +137,18 @@ public class MysqlReportRepository implements ReportRepository {
         return imageJpaRepository.findByReportIdOrderByDisplayOrderAsc(reportId).stream()
             .map(ReportImageJpaEntity::getImageId)
             .toList();
+    }
+
+    private Map<Long, List<Long>> batchLoadImageIds(List<Long> reportIds) {
+        if (reportIds == null || reportIds.isEmpty()) {
+            return Map.of();
+        }
+        return imageJpaRepository.findByReportIdInOrderByDisplayOrderAsc(reportIds).stream()
+            .collect(Collectors.groupingBy(
+                ReportImageJpaEntity::getReportId,
+                LinkedHashMap::new,
+                Collectors.mapping(ReportImageJpaEntity::getImageId, Collectors.toList())
+            ));
     }
 
     private void saveImages(Long reportId, List<Long> imageIds) {

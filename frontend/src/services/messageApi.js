@@ -125,18 +125,23 @@ export async function getConversationMessages(conversationId, options = {}) {
  * 发送消息
  * @param {string|number} participantId - 接收方用户ID
  * @param {string} content - 消息内容
- * @param {string} type - 消息类型 ('TEXT' | 'ORDER_NOTIFICATION' | 'CREDIT_NOTIFICATION' | 'SYSTEM_NOTIFICATION' | 'CONFLICT_NOTIFICATION')
+ * @param {string} type - 消息类型 ('TEXT' | 'ORDER_NOTIFICATION' | 'CREDIT_NOTIFICATION' | 'SYSTEM_NOTIFICATION' | 'CONFLICT_NOTIFICATION' | 'IMAGE')
+ * @param {Array<number>} imageIds - 图片ID列表
  * @returns {Promise<{data: Object}>}
  */
-export async function sendMessage(participantId, content, type = "TEXT") {
+export async function sendMessage(participantId, content, type = "TEXT", imageIds = []) {
+  const body = {
+    participantId,
+    content,
+    type,
+  };
+  if (imageIds && imageIds.length > 0) {
+    body.imageIds = imageIds;
+  }
   return requestJson("/api/messages", {
     method: "POST",
     auth: true,
-    body: {
-      participantId,
-      content,
-      type,
-    },
+    body,
   });
 }
 

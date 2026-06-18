@@ -1,6 +1,7 @@
 package com.campushub.campusbackend.domain.image.repository;
 
 import com.campushub.campusbackend.domain.image.model.Image;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -29,4 +30,12 @@ public interface ImageRepository {
      * @param imageId 图片ID
      */
     void deleteById(Long imageId);
+
+    /**
+     * 批量查询图片。
+     *
+     * @param imageIds 图片ID列表
+     * @return 图片列表
+     */
+    List<Image> findAllByIds(List<Long> imageIds);
 }

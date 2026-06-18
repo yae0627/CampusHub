@@ -22,4 +22,6 @@ public interface SpringDataDisputeImageJpaRepository extends JpaRepository<Dispu
      * @param disputeId 纠纷 ID
      */
     void deleteByDisputeId(Long disputeId);
+
+    List<DisputeImageJpaEntity> findByDisputeIdInOrderByDisplayOrderAsc(List<Long> disputeIds);
 }

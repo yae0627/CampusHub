@@ -45,6 +45,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -115,7 +116,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setAuthorId(demand.getAuthorId());
         response.setStatus(demand.getStatus().name());
         response.setCreatedDate(demand.getCreatedDate());
-        response.setImages(toImageResponses(demand.getImageIds()));
+        response.setImages(toImageResponses(demand.getImageIds(), loadImageMap(demand.getImageIds())));
         return response;
     }
 
@@ -142,7 +143,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setAuthorId(information.getAuthorId());
         response.setStatus(information.getStatus().name());
         response.setCreatedDate(information.getCreatedDate());
-        response.setImages(toImageResponses(information.getImageIds()));
+        response.setImages(toImageResponses(information.getImageIds(), loadImageMap(information.getImageIds())));
         return response;
     }
 
@@ -169,7 +170,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setViewCount(demand.getViewCount());
         response.setFavoriteCount(demand.getFavoriteCount());
         response.setCommentCount(demand.getCommentCount());
-        response.setImages(toImageResponses(demand.getImageIds()));
+        response.setImages(toImageResponses(demand.getImageIds(), loadImageMap(demand.getImageIds())));
         response.setNeedApproval(demand.getIsNeedAgree());
         response.setOrderId(orderRepository.findByDemandId(contentId).map(Order::getOrderId).orElse(null));
         response.setDemandStatus(demand.getDemandStatus().name());
@@ -200,7 +201,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         response.setFavoriteCount(information.getFavoriteCount());
         response.setLikeCount(information.getLikeCount());
         response.setCommentCount(information.getCommentCount());
-        response.setImages(toImageResponses(information.getImageIds()));
+        response.setImages(toImageResponses(information.getImageIds(), loadImageMap(information.getImageIds())));
         response.setStatus(information.getStatus().name());
         response.setCreatedDate(information.getCreatedDate());
         response.setUpdatedDate(information.getUpdatedDate());
@@ -216,6 +217,10 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         validateDemandQuery(safeQuery);
         List<DemandContent> demands = contentRepository.findDemands(safeQuery);
         long total = contentRepository.countDemands(safeQuery);
+
+        List<Long> allImageIds = demands.stream()
+            .flatMap(d -> d.getImageIds().stream()).distinct().toList();
+        Map<Long, Image> imageMap = loadImageMap(allImageIds);
 
         List<DemandListItemResponse> items = new ArrayList<>();
         for (DemandContent demand : demands) {
@@ -237,7 +242,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             item.setViewCount(demand.getViewCount());
             item.setFavoriteCount(demand.getFavoriteCount());
             item.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
-            item.setImages(toImageResponses(demand.getImageIds()));
+            item.setImages(toImageResponses(demand.getImageIds(), imageMap));
             item.setDemandStatus(demand.getDemandStatus().name());
             item.setContentStatus(demand.getStatus().name());
             item.setCreatedDate(demand.getCreatedDate());
@@ -258,6 +263,10 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         List<InformationContent> informationList = contentRepository.findInformation(safeQuery);
         long total = contentRepository.countInformation(safeQuery);
 
+        List<Long> allImageIds = informationList.stream()
+            .flatMap(i -> i.getImageIds().stream()).distinct().toList();
+        Map<Long, Image> imageMap = loadImageMap(allImageIds);
+
         List<InformationListItemResponse> items = new ArrayList<>();
         for (InformationContent information : informationList) {
             if (!isVisibleStatus(information.getStatus())) {
@@ -277,7 +286,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             item.setCommentCount(information.getCommentCount());
             item.setLiked(currentUserId != null && informationLikeRepository.existsByUserIdAndContentId(currentUserId, contentId));
             item.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
-            item.setImages(toImageResponses(information.getImageIds()));
+            item.setImages(toImageResponses(information.getImageIds(), imageMap));
             item.setStatus(information.getStatus().name());
             item.setCreatedDate(information.getCreatedDate());
             items.add(item);
@@ -296,6 +305,10 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         DemandListQuery safeQuery = query == null ? new DemandListQuery() : query;
         List<DemandContent> demands = contentRepository.findDemandsByUserId(userId, safeQuery);
         long total = contentRepository.countDemandsByUserId(userId, safeQuery);
+
+        List<Long> allImageIds = demands.stream()
+            .flatMap(d -> d.getImageIds().stream()).distinct().toList();
+        Map<Long, Image> imageMap = loadImageMap(allImageIds);
 
         List<DemandListItemResponse> items = new ArrayList<>();
         for (DemandContent demand : demands) {
@@ -317,7 +330,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             item.setViewCount(demand.getViewCount());
             item.setFavoriteCount(demand.getFavoriteCount());
             item.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
-            item.setImages(toImageResponses(demand.getImageIds()));
+            item.setImages(toImageResponses(demand.getImageIds(), imageMap));
             item.setDemandStatus(demand.getDemandStatus().name());
             item.setContentStatus(demand.getStatus().name());
             item.setCreatedDate(demand.getCreatedDate());
@@ -338,6 +351,10 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         List<InformationContent> informationList = contentRepository.findInformationByUserId(userId, safeQuery);
         long total = contentRepository.countInformationByUserId(userId, safeQuery);
 
+        List<Long> allImageIds = informationList.stream()
+            .flatMap(i -> i.getImageIds().stream()).distinct().toList();
+        Map<Long, Image> imageMap = loadImageMap(allImageIds);
+
         List<InformationListItemResponse> items = new ArrayList<>();
         for (InformationContent information : informationList) {
             if (!isVisibleStatus(information.getStatus())) {
@@ -357,7 +374,7 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
             item.setCommentCount(information.getCommentCount());
             item.setLiked(currentUserId != null && informationLikeRepository.existsByUserIdAndContentId(currentUserId, contentId));
             item.setFavorited(currentUserId != null && favoriteRepository.existsByUserIdAndContentId(currentUserId, contentId));
-            item.setImages(toImageResponses(information.getImageIds()));
+            item.setImages(toImageResponses(information.getImageIds(), imageMap));
             item.setStatus(information.getStatus().name());
             item.setCreatedDate(information.getCreatedDate());
             items.add(item);
@@ -611,37 +628,40 @@ public class ContentApplicationServiceImpl implements ContentApplicationService 
         if (imageIds == null || imageIds.isEmpty()) {
             return List.of();
         }
-        List<Long> validated = new ArrayList<>();
-        for (Long imageId : imageIds) {
-            if (imageId == null) {
-                continue;
-            }
-            Image image = imageRepository.findById(imageId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
-            validated.add(image.getImageId());
+        List<Long> deduped = imageIds.stream().filter(Objects::nonNull).distinct().toList();
+        List<Image> found = imageRepository.findAllByIds(deduped);
+        if (found.size() != deduped.size()) {
+            throw new BusinessException(ErrorCode.IMAGE_NOT_FOUND);
         }
-        return validated;
+        // 保持原始顺序
+        return imageIds.stream().filter(Objects::nonNull).toList();
     }
 
-    private List<ImageItemResponse> toImageResponses(List<Long> imageIds) {
+    private List<ImageItemResponse> toImageResponses(List<Long> imageIds, Map<Long, Image> imageMap) {
         if (imageIds == null || imageIds.isEmpty()) {
             return List.of();
         }
         List<ImageItemResponse> items = new ArrayList<>();
         for (Long imageId : imageIds) {
-            imageRepository.findById(imageId).ifPresent(image -> {
-                ImageItemResponse item = new ImageItemResponse();
-                item.setImageId(image.getImageId());
-                item.setUrl(image.getUrl());
-                item.setName(image.getName());
-                item.setSize(image.getSize());
-                item.setMimeType(image.getMimeType());
-                item.setDescription(image.getDescription());
-                item.setUploadedDate(image.getUploadedDate());
-                items.add(item);
-            });
+            Image image = imageMap.get(imageId);
+            if (image == null) continue;
+            ImageItemResponse item = new ImageItemResponse();
+            item.setImageId(image.getImageId());
+            item.setUrl(image.getUrl());
+            item.setName(image.getName());
+            item.setSize(image.getSize());
+            item.setMimeType(image.getMimeType());
+            item.setDescription(image.getDescription());
+            item.setUploadedDate(image.getUploadedDate());
+            items.add(item);
         }
         return items;
+    }
+
+    private Map<Long, Image> loadImageMap(List<Long> imageIds) {
+        if (imageIds == null || imageIds.isEmpty()) return Map.of();
+        return imageRepository.findAllByIds(imageIds).stream()
+            .collect(java.util.stream.Collectors.toMap(Image::getImageId, img -> img));
     }
 
     private void ensureContentVisible(ContentStatus status) {

@@ -17,9 +17,12 @@ import com.campushub.campusbackend.infrastructure.persistence.content.jpa.Spring
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -46,16 +49,20 @@ public class MysqlContentRepository implements ContentRepository {
 
     @Override
     public Optional<DemandContent> findDemandById(Long contentId) {
-        return contentJpaRepository.findById(contentId)
+        Optional<DemandContent> result = contentJpaRepository.findById(contentId)
             .filter(entity -> entity.getContentType() == ContentType.DEMAND)
             .map(this::toDemand);
+        result.ifPresent(d -> d.setImageIds(loadImageIds(d.getContentId())));
+        return result;
     }
 
     @Override
     public Optional<InformationContent> findInformationById(Long contentId) {
-        return contentJpaRepository.findById(contentId)
+        Optional<InformationContent> result = contentJpaRepository.findById(contentId)
             .filter(entity -> entity.getContentType() == ContentType.INFORMATION)
             .map(this::toInformation);
+        result.ifPresent(i -> i.setImageIds(loadImageIds(i.getContentId())));
+        return result;
     }
 
     @Override
@@ -67,18 +74,26 @@ public class MysqlContentRepository implements ContentRepository {
     public List<DemandContent> findDemands(DemandListQuery query) {
         Specification<ContentJpaEntity> spec = buildDemandSpecification(query);
         Pageable pageable = buildDemandPageable(query);
-        return contentJpaRepository.findAll(spec, pageable).stream()
+        List<DemandContent> demands = contentJpaRepository.findAll(spec, pageable).stream()
             .map(this::toDemand)
             .toList();
+        List<Long> contentIds = demands.stream().map(DemandContent::getContentId).toList();
+        Map<Long, List<Long>> imageMap = batchLoadImageIds(contentIds);
+        demands.forEach(d -> d.setImageIds(imageMap.getOrDefault(d.getContentId(), List.of())));
+        return demands;
     }
 
     @Override
     public List<InformationContent> findInformation(InformationListQuery query) {
         Specification<ContentJpaEntity> spec = buildInformationSpecification(query);
         Pageable pageable = buildInformationPageable(query);
-        return contentJpaRepository.findAll(spec, pageable).stream()
+        List<InformationContent> infoList = contentJpaRepository.findAll(spec, pageable).stream()
             .map(this::toInformation)
             .toList();
+        List<Long> contentIds = infoList.stream().map(InformationContent::getContentId).toList();
+        Map<Long, List<Long>> imageMap = batchLoadImageIds(contentIds);
+        infoList.forEach(i -> i.setImageIds(imageMap.getOrDefault(i.getContentId(), List.of())));
+        return infoList;
     }
 
     @Override
@@ -97,18 +112,26 @@ public class MysqlContentRepository implements ContentRepository {
     public List<DemandContent> findDemandsByUserId(Long userId, DemandListQuery query) {
         Specification<ContentJpaEntity> spec = buildDemandByUserSpecification(userId, query);
         Pageable pageable = buildDemandPageable(query);
-        return contentJpaRepository.findAll(spec, pageable).stream()
+        List<DemandContent> demands = contentJpaRepository.findAll(spec, pageable).stream()
             .map(this::toDemand)
             .toList();
+        List<Long> contentIds = demands.stream().map(DemandContent::getContentId).toList();
+        Map<Long, List<Long>> imageMap = batchLoadImageIds(contentIds);
+        demands.forEach(d -> d.setImageIds(imageMap.getOrDefault(d.getContentId(), List.of())));
+        return demands;
     }
 
     @Override
     public List<InformationContent> findInformationByUserId(Long userId, InformationListQuery query) {
         Specification<ContentJpaEntity> spec = buildInformationByUserSpecification(userId, query);
         Pageable pageable = buildInformationPageable(query);
-        return contentJpaRepository.findAll(spec, pageable).stream()
+        List<InformationContent> infoList = contentJpaRepository.findAll(spec, pageable).stream()
             .map(this::toInformation)
             .toList();
+        List<Long> contentIds = infoList.stream().map(InformationContent::getContentId).toList();
+        Map<Long, List<Long>> imageMap = batchLoadImageIds(contentIds);
+        infoList.forEach(i -> i.setImageIds(imageMap.getOrDefault(i.getContentId(), List.of())));
+        return infoList;
     }
 
     @Override
@@ -177,7 +200,6 @@ public class MysqlContentRepository implements ContentRepository {
         demand.setStatus(entity.getStatus());
         demand.setCreatedDate(entity.getCreatedDate());
         demand.setUpdatedDate(entity.getUpdatedDate());
-        demand.setImageIds(loadImageIds(entity.getContentId()));
         demand.setVersion(entity.getVersion());
         return demand;
     }
@@ -202,7 +224,6 @@ public class MysqlContentRepository implements ContentRepository {
         information.setStatus(entity.getStatus());
         information.setCreatedDate(entity.getCreatedDate());
         information.setUpdatedDate(entity.getUpdatedDate());
-        information.setImageIds(loadImageIds(entity.getContentId()));
         return information;
     }
 
@@ -280,6 +301,18 @@ public class MysqlContentRepository implements ContentRepository {
         return contentImageRepository.findByContentIdOrderByDisplayOrderAsc(contentId).stream()
             .map(ContentImageJpaEntity::getImageId)
             .toList();
+    }
+
+    private Map<Long, List<Long>> batchLoadImageIds(List<Long> contentIds) {
+        if (contentIds == null || contentIds.isEmpty()) {
+            return Map.of();
+        }
+        return contentImageRepository.findByContentIdInOrderByDisplayOrderAsc(contentIds).stream()
+            .collect(Collectors.groupingBy(
+                ContentImageJpaEntity::getContentId,
+                LinkedHashMap::new,
+                Collectors.mapping(ContentImageJpaEntity::getImageId, Collectors.toList())
+            ));
     }
 
     /**

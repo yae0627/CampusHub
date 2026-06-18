@@ -22,4 +22,6 @@ public interface SpringDataReportImageJpaRepository extends JpaRepository<Report
      * @param reportId 举报 ID
      */
     void deleteByReportId(Long reportId);
+
+    List<ReportImageJpaEntity> findByReportIdInOrderByDisplayOrderAsc(List<Long> reportIds);
 }

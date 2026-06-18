@@ -503,6 +503,22 @@ CREATE TABLE `messages` (
 
 
 -- ===================================================================
+-- 22. message_images  消息-图片关联表
+-- ===================================================================
+DROP TABLE IF EXISTS `message_images`;
+CREATE TABLE `message_images` (
+    `relation_id`   BIGINT      NOT NULL AUTO_INCREMENT  COMMENT '关联ID（主键）',
+    `message_id`    BIGINT      NOT NULL                 COMMENT '消息ID（关联 messages.message_id）',
+    `image_id`      BIGINT      NOT NULL                 COMMENT '图片ID（关联 images.image_id）',
+    `display_order` INT         NOT NULL DEFAULT 0       COMMENT '图片展示顺序',
+    `created_date`  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`relation_id`),
+    INDEX `idx_message_id` (`message_id`),
+    INDEX `idx_image_id` (`image_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='消息-图片关联表';
+
+
+-- ===================================================================
 -- 外键约束（可选，视项目需要决定是否启用）
 -- 如使用 JPA 关联或应用层保证引用完整性，可注释掉外键以获得更好性能
 -- ===================================================================
@@ -569,4 +585,5 @@ SET FOREIGN_KEY_CHECKS = 1;
 --   notifications     通知表
 --   conversations     会话表
 --   messages          消息表
+--   message_images    消息-图片关联表
 -- ===================================================================

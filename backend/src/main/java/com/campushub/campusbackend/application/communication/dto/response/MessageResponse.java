@@ -1,6 +1,8 @@
 package com.campushub.campusbackend.application.communication.dto.response;
 
+import com.campushub.campusbackend.application.image.dto.response.ImageItemResponse;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 消息响应。
@@ -17,6 +19,7 @@ public class MessageResponse {
     private LocalDateTime sendTime;
     private boolean isRecalled;
     private Long conversationId;
+    private List<ImageItemResponse> images;
 
     public Long getMessageId() {
         return messageId;
@@ -96,5 +99,13 @@ public class MessageResponse {
 
     public void setConversationId(Long conversationId) {
         this.conversationId = conversationId;
+    }
+
+    public List<ImageItemResponse> getImages() {
+        return images;
+    }
+
+    public void setImages(List<ImageItemResponse> images) {
+        this.images = images;
     }
 }

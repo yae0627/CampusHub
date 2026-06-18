@@ -29,26 +29,8 @@ const conversationId = ref(null);
 const participantName = ref("聊天");
 const uploadingImage = ref(false);
 const fileInput = ref(null);
-
-const IMG_RE = /\[img:(.+?)]/g;
-
-function parseContent(text) {
-  if (!text) return [];
-  const parts = [];
-  let last = 0;
-  let match;
-  while ((match = IMG_RE.exec(text)) !== null) {
-    if (match.index > last) {
-      parts.push({ type: "text", text: text.slice(last, match.index) });
-    }
-    parts.push({ type: "image", url: match[1] });
-    last = IMG_RE.lastIndex;
-  }
-  if (last < text.length) {
-    parts.push({ type: "text", text: text.slice(last) });
-  }
-  return parts;
-}
+const selectedImages = ref([]);
+const previewImageUrl = ref(null);
 
 async function handlePickImage() {
   fileInput.value?.click();
@@ -61,9 +43,13 @@ async function handleImageSelected(e) {
     uploadingImage.value = true;
     const base64 = await readAsBase64(file);
     const res = await uploadImage(file.name, file.type, file.size, base64);
-    const url = res?.data?.url;
-    if (url) {
-      messageContent.value += `[img:${url}]`;
+    const data = res?.data;
+    if (data?.imageId) {
+      selectedImages.value.push({
+        imageId: data.imageId,
+        url: data.url,
+        name: data.name || file.name,
+      });
     }
   } catch (err) {
     toast("图片上传失败", "error");
@@ -71,6 +57,18 @@ async function handleImageSelected(e) {
     uploadingImage.value = false;
     e.target.value = "";
   }
+}
+
+function removeImage(index) {
+  selectedImages.value.splice(index, 1);
+}
+
+function openImagePreview(url) {
+  previewImageUrl.value = url;
+}
+
+function closeImagePreview() {
+  previewImageUrl.value = null;
 }
 
 function readAsBase64(file) {
@@ -82,9 +80,6 @@ function readAsBase64(file) {
   });
 }
 
-function getImageUrl(imageId) {
-  return `/api/images/${imageId}`;
-}
 const currentPage = ref(0);
 const hasMore = ref(false);
 const isLoadingMore = ref(false);
@@ -229,17 +224,19 @@ function onScroll() {
 
 async function sendMessage() {
   const content = messageContent.value.trim();
-  if (!content) return;
+  const hasImages = selectedImages.value.length > 0;
+  if (!content && !hasImages) return;
 
   try {
     loading.value = true;
     error.value = null;
-    await messageApi.sendMessage(participantId.value, content);
+    const imageIds = selectedImages.value.map(img => img.imageId);
+    const type = (!content && hasImages) ? "IMAGE" : "TEXT";
+    await messageApi.sendMessage(participantId.value, content || "", type, imageIds);
     messageContent.value = "";
-    // 重置输入框高度
+    selectedImages.value = [];
     const el = document.querySelector(".message-input");
     if (el) el.style.height = "";
-    // 重新加载第一页
     await fetchInitialMessages();
     scrollToBottom();
   } catch (err) {
@@ -386,15 +383,17 @@ watch(participantId, () => {
               <span class="message-time">{{ formatTime(message.sendTime) }}</span>
             </div>
             <div class="message-bubble">
-              <template v-for="(part, pi) in parseContent(message.content)" :key="pi">
-                <span v-if="part.type === 'text'">{{ part.text }}</span>
+              <span v-if="message.content" class="msg-text">{{ message.content }}</span>
+              <div v-if="message.images && message.images.length > 0" class="msg-images-grid">
                 <img
-                  v-else-if="part.type === 'image'"
-                  :src="part.url"
+                  v-for="(img, idx) in message.images"
+                  :key="idx"
+                  :src="img.url"
+                  :alt="img.name || '图片'"
                   class="msg-image"
-                  @click.stop=""
+                  @click.stop="openImagePreview(img.url)"
                 />
-              </template>
+              </div>
             </div>
             <div v-if="isOwnMessage(message)" class="message-actions">
               <button
@@ -413,6 +412,16 @@ watch(participantId, () => {
       </div>
 
       <div class="input-area">
+        <div v-if="selectedImages.length > 0" class="image-preview-area">
+          <div
+            v-for="(img, idx) in selectedImages"
+            :key="idx"
+            class="image-preview-item"
+          >
+            <img :src="img.url" :alt="img.name" class="image-preview-thumb" @click="openImagePreview(img.url)" />
+            <button class="image-preview-remove" @click="removeImage(idx)">&times;</button>
+          </div>
+        </div>
         <div class="input-wrapper">
           <button
             class="image-pick-btn"
@@ -439,7 +448,7 @@ watch(participantId, () => {
           ></textarea>
           <button
             @click="sendMessage"
-            :disabled="!messageContent.trim()"
+            :disabled="!messageContent.trim() && selectedImages.length === 0"
             class="send-button"
           >
             发送
@@ -447,6 +456,12 @@ watch(participantId, () => {
         </div>
       </div>
     </div>
+    <Teleport to="body">
+      <div v-if="previewImageUrl" class="image-overlay" @click.self="closeImagePreview">
+        <button class="image-overlay-close" @click="closeImagePreview">&times;</button>
+        <img :src="previewImageUrl" class="image-overlay-img" />
+      </div>
+    </Teleport>
   </PageLayout>
 </template>
 
@@ -820,12 +835,109 @@ watch(participantId, () => {
   color: var(--color-primary);
 }
 
+.msg-text {
+  white-space: pre-wrap;
+}
+
+.msg-images-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
 .msg-image {
   max-width: 200px;
   max-height: 200px;
   border-radius: 8px;
   cursor: pointer;
   object-fit: contain;
+  transition: opacity 0.2s;
+}
+
+.msg-image:hover {
+  opacity: 0.85;
+}
+
+/* ===== 图片预览区（发送前） ===== */
+.image-preview-area {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  flex-wrap: wrap;
+}
+
+.image-preview-item {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #e0e0e0;
+}
+
+.image-preview-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-preview-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.55);
+  color: white;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* ===== 全屏放大遮罩 ===== */
+.image-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.image-overlay-img {
+  max-width: 90vw;
+  max-height: 90vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.image-overlay-close {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.image-overlay-close:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 /* ===== 响应式设计 ===== */

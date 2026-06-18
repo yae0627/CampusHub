@@ -19,11 +19,15 @@ const emit = defineEmits(["update:modelValue"]);
 const uploaded = ref([]);
 const uploading = ref(false);
 const fileInput = ref(null);
+const previewImageUrl = ref(null);
 
 watch(
   () => props.modelValue,
   (val) => {
-    uploaded.value = [...val];
+    // 外部清空时同步清空；外部传回纯ID时不覆盖已有的富对象
+    if (!val || val.length === 0) {
+      uploaded.value = [];
+    }
   },
   { immediate: true },
 );
@@ -70,6 +74,14 @@ function removeImage(index) {
   emitChange();
 }
 
+function openImagePreview(url) {
+  previewImageUrl.value = url;
+}
+
+function closeImagePreview() {
+  previewImageUrl.value = null;
+}
+
 function readAsBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -88,7 +100,7 @@ function readAsBase64(file) {
         :key="idx"
         class="thumb-item"
       >
-        <img :src="img.url" :alt="img.name" />
+        <img :src="img.url" :alt="img.name" @click="openImagePreview(img.url)" />
         <button class="thumb-remove" @click="removeImage(idx)">
           <CloseSmall size="12" fill="#fff" />
         </button>
@@ -111,6 +123,12 @@ function readAsBase64(file) {
       hidden
       @change="handleFiles"
     />
+    <Teleport to="body">
+      <div v-if="previewImageUrl" class="image-overlay" @click.self="closeImagePreview">
+        <button class="image-overlay-close" @click="closeImagePreview">&times;</button>
+        <img :src="previewImageUrl" class="image-overlay-img" />
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -140,6 +158,7 @@ function readAsBase64(file) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  cursor: pointer;
 }
 
 .thumb-remove {
@@ -177,5 +196,45 @@ function readAsBase64(file) {
 .uploading-hint {
   font-size: 0.8rem;
   color: var(--color-text-soft);
+}
+
+.image-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.image-overlay-img {
+  max-width: 90vw;
+  max-height: 90vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.image-overlay-close {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.image-overlay-close:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 </style>
