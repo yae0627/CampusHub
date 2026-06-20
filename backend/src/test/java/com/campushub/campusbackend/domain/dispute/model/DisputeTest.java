@@ -232,4 +232,66 @@ class DisputeTest {
         Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
         assertFalse(dispute.needsAutoTransition());
     }
+
+    // === reconcile ===
+
+    @Test
+    void reconcile_open_shouldResolve() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.reconcile();
+
+        assertEquals(DisputeStatus.RESOLVED, dispute.getStatus());
+        assertEquals("双方已达成和解", dispute.getResolution());
+        assertNotNull(dispute.getResolvedDate());
+    }
+
+    @Test
+    void reconcile_notOpen_shouldThrow() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.startProcessing();
+
+        assertThrows(IllegalStateException.class, () -> dispute.reconcile());
+    }
+
+    // === withdraw ===
+
+    @Test
+    void withdraw_open_shouldReject() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.withdraw();
+
+        assertEquals(DisputeStatus.REJECTED, dispute.getStatus());
+        assertEquals("投诉方已撤回纠纷", dispute.getResolution());
+        assertNotNull(dispute.getResolvedDate());
+    }
+
+    @Test
+    void withdraw_notOpen_shouldThrow() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.startProcessing();
+
+        assertThrows(IllegalStateException.class, () -> dispute.withdraw());
+    }
+
+    // === deprecated resolve/reject ===
+
+    @Test
+    void resolveDispute_shouldSetResolved() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.resolveDispute("已解决");
+
+        assertEquals(DisputeStatus.RESOLVED, dispute.getStatus());
+        assertEquals("已解决", dispute.getResolution());
+        assertNotNull(dispute.getResolvedDate());
+    }
+
+    @Test
+    void rejectDispute_shouldSetRejected() {
+        Dispute dispute = new Dispute(100L, 10L, 20L, "reason", List.of());
+        dispute.rejectDispute("已驳回");
+
+        assertEquals(DisputeStatus.REJECTED, dispute.getStatus());
+        assertEquals("已驳回", dispute.getResolution());
+        assertNotNull(dispute.getResolvedDate());
+    }
 }

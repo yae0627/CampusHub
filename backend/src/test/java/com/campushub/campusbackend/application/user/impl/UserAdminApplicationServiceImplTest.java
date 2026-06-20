@@ -7,6 +7,7 @@ import com.campushub.campusbackend.application.user.dto.response.AdminUserPageRe
 import com.campushub.campusbackend.application.user.dto.response.UpdateUserStatusResponse;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
+import com.campushub.campusbackend.domain.order.repository.OrderRepository;
 import com.campushub.campusbackend.domain.user.enums.UserStatus;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
@@ -30,6 +31,8 @@ class UserAdminApplicationServiceImplTest {
 
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private OrderRepository orderRepository;
     @Mock
     private DomainEventPublisher eventPublisher;
 
