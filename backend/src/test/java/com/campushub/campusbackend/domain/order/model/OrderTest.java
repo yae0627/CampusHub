@@ -205,13 +205,24 @@ class OrderTest {
     }
 
     @Test
-    void markDisputed_notInProgress_shouldThrow() {
+    void markDisputed_alreadyDisputed_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.markDisputed(); // IN_DISPUTE
+
+        assertThrows(IllegalStateException.class, () -> order.markDisputed());
+    }
+
+    @Test
+    void markDisputed_fromPendingReview_shouldSucceed() {
         Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
         order.acceptOrder(20L);
         order.confirmComplete(10L);
         order.confirmComplete(20L); // PENDING_REVIEW
 
-        assertThrows(IllegalStateException.class, () -> order.markDisputed());
+        order.markDisputed();
+
+        assertEquals(OrderStatus.IN_DISPUTE, order.getStatus());
     }
 
     @Test
@@ -258,5 +269,223 @@ class OrderTest {
         Order order = new Order();
         assertThrows(IllegalArgumentException.class, () -> order.setCancelFlag(-1));
         assertThrows(IllegalArgumentException.class, () -> order.setCancelFlag(4));
+    }
+
+    // === revokeComplete ===
+
+    @Test
+    void revokeComplete_clientRevokes_beforeBoth_shouldClearFlag() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(10L);
+
+        order.revokeComplete(10L);
+
+        assertEquals(0, order.getCompleteFlag());
+        assertEquals(OrderStatus.IN_PROGRESS, order.getStatus());
+    }
+
+    @Test
+    void revokeComplete_providerRevokes_beforeBoth_shouldClearFlag() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(20L);
+
+        order.revokeComplete(20L);
+
+        assertEquals(0, order.getCompleteFlag());
+        assertEquals(OrderStatus.IN_PROGRESS, order.getStatus());
+    }
+
+    @Test
+    void revokeComplete_fromPendingReview_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(10L);
+        order.confirmComplete(20L); // PENDING_REVIEW
+
+        assertThrows(IllegalStateException.class, () -> order.revokeComplete(10L));
+    }
+
+    @Test
+    void revokeComplete_notYetConfirmed_shouldDoNothing() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+
+        order.revokeComplete(10L);
+
+        assertEquals(0, order.getCompleteFlag());
+    }
+
+    @Test
+    void revokeComplete_nonParty_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+
+        assertThrows(IllegalArgumentException.class, () -> order.revokeComplete(30L));
+    }
+
+    // === revokeCancel ===
+
+    @Test
+    void revokeCancel_clientRevokes_shouldClearFlag() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmCancel(10L);
+
+        order.revokeCancel(10L);
+
+        assertEquals(0, order.getCancelFlag());
+        assertEquals(OrderStatus.IN_PROGRESS, order.getStatus());
+    }
+
+    @Test
+    void revokeCancel_fromCanceled_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmCancel(10L);
+        order.confirmCancel(20L); // CANCELED
+
+        assertThrows(IllegalStateException.class, () -> order.revokeCancel(10L));
+    }
+
+    @Test
+    void revokeCancel_notYetConfirmed_shouldDoNothing() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+
+        order.revokeCancel(20L);
+
+        assertEquals(0, order.getCancelFlag());
+    }
+
+    @Test
+    void revokeCancel_nonParty_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+
+        assertThrows(IllegalArgumentException.class, () -> order.revokeCancel(30L));
+    }
+
+    // === expireReview ===
+
+    @Test
+    void expireReview_fromPendingReview_shouldTransitionToCompleted() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(10L);
+        order.confirmComplete(20L); // PENDING_REVIEW
+
+        order.expireReview();
+
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
+    }
+
+    @Test
+    void expireReview_notPendingReview_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+
+        assertThrows(IllegalStateException.class, () -> order.expireReview());
+    }
+
+    // === confirmReview edge cases ===
+
+    @Test
+    void confirmReview_nonParty_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(10L);
+        order.confirmComplete(20L); // PENDING_REVIEW
+
+        assertThrows(IllegalArgumentException.class, () -> order.confirmReview(30L));
+    }
+
+    @Test
+    void confirmCancel_nonParty_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+
+        assertThrows(IllegalArgumentException.class, () -> order.confirmCancel(30L));
+    }
+
+    // === canComplete / canCancel when NOT in progress ===
+
+    @Test
+    void canComplete_notInProgress_shouldReturnFalse() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(10L);
+        order.confirmComplete(20L); // PENDING_REVIEW
+
+        assertFalse(order.canComplete());
+    }
+
+    @Test
+    void canCancel_notInProgress_shouldReturnFalse() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(10L);
+        order.confirmComplete(20L); // PENDING_REVIEW
+
+        assertFalse(order.canCancel());
+    }
+
+    // === setter defaults / validation ===
+
+    @Test
+    void setStatus_null_shouldDefaultToInProgress() {
+        Order order = new Order();
+        order.setStatus(OrderStatus.COMPLETED);
+        order.setStatus(null);
+        assertEquals(OrderStatus.IN_PROGRESS, order.getStatus());
+    }
+
+    @Test
+    void setCreatedDate_null_shouldDefaultToNow() {
+        Order order = new Order();
+        order.setCreatedDate(null);
+        assertNotNull(order.getCreatedDate());
+    }
+
+    @Test
+    void setPendingReviewFlag_invalidValue_shouldThrow() {
+        Order order = new Order();
+        assertThrows(IllegalArgumentException.class, () -> order.setPendingReviewFlag(-1));
+        assertThrows(IllegalArgumentException.class, () -> order.setPendingReviewFlag(4));
+    }
+
+    // === hasConfirmedComplete edge cases ===
+
+    @Test
+    void hasConfirmedComplete_notParty_shouldReturnFalse() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(10L);
+
+        assertFalse(order.hasConfirmedComplete(30L));
+    }
+
+    // === hasConfirmedCancel edge cases ===
+
+    @Test
+    void hasConfirmedCancel_notParty_shouldReturnFalse() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmCancel(10L);
+
+        assertFalse(order.hasConfirmedCancel(30L));
+    }
+
+    // === confirmCancel when not cancellable ===
+
+    @Test
+    void confirmCancel_notCancellable_shouldThrow() {
+        Order order = Order.createOrder(100L, 10L, BigDecimal.valueOf(50));
+        order.acceptOrder(20L);
+        order.confirmComplete(10L);
+        order.confirmComplete(20L); // PENDING_REVIEW
+
+        assertThrows(IllegalStateException.class, () -> order.confirmCancel(10L));
     }
 }

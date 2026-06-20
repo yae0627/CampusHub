@@ -364,6 +364,10 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         if (!order.hasConfirmedComplete(currentUserId)) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_CONFLICT, "尚未确认完成，无法撤销");
         }
+        if (order.getStatus() != OrderStatus.IN_PROGRESS) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_CONFLICT,
+                "订单已进入评价阶段，不可撤销完成确认");
+        }
 
         order.revokeComplete(currentUserId);
         orderRepository.save(order);
@@ -386,6 +390,10 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         }
         if (!order.hasConfirmedCancel(currentUserId)) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_CONFLICT, "尚未申请取消，无法撤销");
+        }
+        if (order.getStatus() != OrderStatus.IN_PROGRESS) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_CONFLICT,
+                "订单已取消，不可撤销取消申请");
         }
 
         order.revokeCancel(currentUserId);

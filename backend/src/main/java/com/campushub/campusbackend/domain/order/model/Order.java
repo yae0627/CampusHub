@@ -201,6 +201,10 @@ public class Order {
      * @param operatorId 操作者用户ID
      */
     public void revokeComplete(Long operatorId) {
+        if (this.status != OrderStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                "只有进行中(IN_PROGRESS)的订单才能撤销完成确认，当前状态：" + this.status);
+        }
         if (Objects.equals(operatorId, this.clientId)) {
             if ((this.completeFlag & COMPLETE_CLIENT) == 0) return;
             this.completeFlag &= ~COMPLETE_CLIENT;
@@ -210,11 +214,6 @@ public class Order {
         } else {
             throw new IllegalArgumentException("只有订单参与方才能撤销完成确认");
         }
-        if (this.status == OrderStatus.PENDING_REVIEW) {
-            this.status = OrderStatus.IN_PROGRESS;
-            this.completedDate = null;
-            this.pendingReviewDate = null;
-        }
     }
 
     /**
@@ -222,6 +221,10 @@ public class Order {
      * @param operatorId 操作者用户ID
      */
     public void revokeCancel(Long operatorId) {
+        if (this.status != OrderStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                "只有进行中(IN_PROGRESS)的订单才能撤销取消申请，当前状态：" + this.status);
+        }
         if (Objects.equals(operatorId, this.clientId)) {
             if ((this.cancelFlag & CANCEL_CLIENT) == 0) return;
             this.cancelFlag &= ~CANCEL_CLIENT;
@@ -230,10 +233,6 @@ public class Order {
             this.cancelFlag &= ~CANCEL_PROVIDER;
         } else {
             throw new IllegalArgumentException("只有订单参与方才能撤销取消申请");
-        }
-        if (this.status == OrderStatus.CANCELED) {
-            this.status = OrderStatus.IN_PROGRESS;
-            this.canceledDate = null;
         }
     }
 

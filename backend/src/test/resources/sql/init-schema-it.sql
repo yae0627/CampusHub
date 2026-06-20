@@ -23,6 +23,7 @@ CREATE TABLE `users` (
     `avatar_url`        VARCHAR(500)    DEFAULT NULL             COMMENT '头像URL',
     `identity`          VARCHAR(32)     NOT NULL DEFAULT 'USER'  COMMENT '身份角色（枚举：POOR/NORMAL/PREMIUM/ADMIN）',
     `status`            VARCHAR(32)     NOT NULL DEFAULT 'ACTIVE' COMMENT '账户状态（枚举：NORMAL/BANNED/LOCKED/DEACTIVATED）',
+    `pending_status`    VARCHAR(32)     DEFAULT NULL             COMMENT '待生效状态（管理员封禁待订单清空后自动应用）',
     `registration_date` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
     `last_login_date`   DATETIME        DEFAULT NULL             COMMENT '最后登录时间',
     `updated_date`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后更新时间',
