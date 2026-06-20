@@ -133,6 +133,14 @@
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
 				<version>0.8.10</version>
+				<configuration>
+					<excludes>
+						<!-- DTO: data carriers, getters/setters need no tests -->
+						<exclude>**/dto/**</exclude>
+						<!-- Seed data: dev-only -->
+						<exclude>**/seeding/**</exclude>
+					</excludes>
+				</configuration>
 				<executions>
 					<execution>
 						<goals>
