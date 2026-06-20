@@ -198,6 +198,13 @@ onMounted(async () => {
           <span :class="['status-badge', `status-${user.status || 'normal'}`]">
             {{ toChineseStatus(user.status || 'normal') }}
           </span>
+          <span
+            v-if="user.pendingStatus"
+            class="pending-status-hint"
+            :title="'待生效: ' + toChineseStatus(user.pendingStatus)"
+          >
+            待{{ toChineseStatus(user.pendingStatus) }}
+          </span>
         </div>
 
         <div class="col-actions">
@@ -427,6 +434,19 @@ onMounted(async () => {
   border-radius: 4px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.pending-status-hint {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #b45309;
+  background: rgba(251, 191, 36, 0.15);
+  border: 1px dashed #f59e0b;
 }
 
 .status-normal {

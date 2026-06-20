@@ -80,6 +80,7 @@ export const disputeHandlers = [
         处理中: "PROCESSING",
         已解决: "RESOLVED",
         已驳回: "REJECTED",
+        已关闭: "RESOLVED",
       };
       const englishStatus = statusMap[d.status] || d.status;
 
@@ -92,13 +93,13 @@ export const disputeHandlers = [
         orderId: d.orderId,
         status: englishStatus,
         complainantId,
-        complainantNickname: complainant?.nickname || "未知用户",
+        complainantName: complainant?.nickname || "未知用户",
         complainantAvatar: complainant?.avatarUrl || null,
         respondentId,
-        respondentNickname: respondent?.nickname || "未知用户",
+        respondentName: respondent?.nickname || "未知用户",
         respondentAvatar: respondent?.avatarUrl || null,
-        supportingCount: d.agreementVotes,
-        opposingCount: d.disagreementVotes,
+        supportCount: d.agreementVotes,
+        opposeCount: d.disagreementVotes,
         // 保留原始字段以兼容其他部分
         publisherName: pub?.nickname || "未知用户",
         takerName: taker?.nickname || "未知用户",
@@ -162,23 +163,22 @@ export const disputeHandlers = [
 
       // 当事人信息
       complainantId: dispute.initiatorId,
-      complainantNickname: complainant?.nickname || "未知用户",
+      complainantName: complainant?.nickname || "未知用户",
       complainantAvatar: complainant?.avatarUrl || "/default-avatar.png",
 
       respondentId:
         dispute.initiatorId === dispute.publisherId
           ? dispute.takerId
           : dispute.publisherId,
-      respondentNickname: respondent?.nickname || "未知用户",
+      respondentName: respondent?.nickname || "未知用户",
       respondentAvatar: respondent?.avatarUrl || "/default-avatar.png",
 
       // 投票数据：agreement投票映射到supporting，disagreement映射到opposing
-      supportingCount: dispute.agreementVotes || 0,
-      opposingCount: dispute.disagreementVotes || 0,
+      supportCount: dispute.agreementVotes || 0,
+      opposeCount: dispute.disagreementVotes || 0,
 
       // 投票状态
-      hasVoted: !!userVote,
-      userVoteType: userVote?.choice, // 当前用户投票类型
+      myVote: userVote?.choice || null,
     };
 
     return new Response(JSON.stringify({ data: enrichedDispute }), {
@@ -399,5 +399,45 @@ export const disputeHandlers = [
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
+  }),
+
+  // ── 投诉方和解 ──
+  http.post("/api/disputes/:disputeId/reconcile", ({ request, params }) => {
+    const user = getCurrentUser(request);
+    if (!user) return unauthRes();
+
+    const dispute = store.disputes.find((d) => d.disputeId === params.disputeId);
+    if (!dispute) return notFoundRes();
+    if (dispute.status !== "投票中" && dispute.status !== "OPEN") {
+      return badRes("纠纷不在投票阶段");
+    }
+    if (dispute.initiatorId !== user.userId) {
+      return badRes("只有投诉方可以发起和解");
+    }
+
+    dispute.status = "已解决";
+    return new Response(JSON.stringify({
+      data: { disputeId: dispute.disputeId, status: "RESOLVED", resolvedDate: new Date().toISOString() },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }),
+
+  // ── 投诉方撤回 ──
+  http.post("/api/disputes/:disputeId/withdraw", ({ request, params }) => {
+    const user = getCurrentUser(request);
+    if (!user) return unauthRes();
+
+    const dispute = store.disputes.find((d) => d.disputeId === params.disputeId);
+    if (!dispute) return notFoundRes();
+    if (dispute.status !== "投票中" && dispute.status !== "OPEN") {
+      return badRes("纠纷不在投票阶段");
+    }
+    if (dispute.initiatorId !== user.userId) {
+      return badRes("只有投诉方可以撤回纠纷");
+    }
+
+    dispute.status = "已驳回";
+    return new Response(JSON.stringify({
+      data: { disputeId: dispute.disputeId, status: "REJECTED", resolvedDate: new Date().toISOString() },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
   }),
 ];

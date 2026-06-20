@@ -278,14 +278,14 @@ public class Order {
     }
 
     /**
-     * 进入纠纷状态。
+     * 进入纠纷状态。任意非纠纷状态均可发起纠纷。
      *
-     * @throws IllegalStateException 如果当前状态不是 IN_PROGRESS
+     * @throws IllegalStateException 如果当前状态已是 IN_DISPUTE
      */
     public void markDisputed() {
-        if (this.status != OrderStatus.IN_PROGRESS) {
+        if (this.status == OrderStatus.IN_DISPUTE) {
             throw new IllegalStateException(
-                "只有进行中(IN_PROGRESS)的订单才能进入纠纷，当前状态：" + this.status);
+                "订单已在纠纷中(IN_DISPUTE)，不可重复进入纠纷");
         }
         this.status = OrderStatus.IN_DISPUTE;
     }

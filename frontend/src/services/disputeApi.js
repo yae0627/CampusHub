@@ -76,4 +76,26 @@ export const disputeApi = {
       auth: true,
     });
   },
+
+  /**
+   * 投诉方发起和解
+   * @param {Long} disputeId
+   */
+  reconcileDispute(disputeId) {
+    return requestJson(`/api/disputes/${disputeId}/reconcile`, {
+      method: "POST",
+      auth: true,
+    });
+  },
+
+  /**
+   * 投诉方撤回纠纷
+   * @param {Long} disputeId
+   */
+  withdrawDispute(disputeId) {
+    return requestJson(`/api/disputes/${disputeId}/withdraw`, {
+      method: "POST",
+      auth: true,
+    });
+  },
 };

@@ -28,6 +28,7 @@ import {
 } from "@/services/orderRequestApi";
 import { getCurrentUser } from "@/services/httpClient";
 import { useContentActions } from "../composables/useContentActions";
+import { toChineseDemandStatus } from "../utils/statusConverter";
 import { useDialog } from "../composables/useDialog";
 
 const { toast, confirm } = useDialog();
@@ -276,6 +277,12 @@ onMounted(() => {
             >
               {{ demandDetail.title }}
             </h1>
+            <span
+              v-if="demandDetail.demandStatus"
+              :class="['demand-status-badge', `demand-status--${demandDetail.demandStatus.toLowerCase()}`]"
+            >
+              {{ toChineseDemandStatus(demandDetail.demandStatus) }}
+            </span>
             <div class="meta-tags">
               <span
                 v-if="demandDetail.tags && demandDetail.tags.length > 0"
@@ -348,7 +355,7 @@ onMounted(() => {
         <!-- 操作按钮 -->
         <div class="action-row detail-action-row">
           <button
-            v-if="isAuthor && !associatedOrderId"
+            v-if="isAuthor && !associatedOrderId && demandDetail.demandStatus === 'OPEN'"
             class="secondary-button"
             type="button"
             @click="openOrderRequests"
@@ -357,7 +364,7 @@ onMounted(() => {
           </button>
 
           <button
-            v-if="!isAuthor && !associatedOrderId"
+            v-if="!isAuthor && !associatedOrderId && demandDetail.demandStatus === 'OPEN'"
             :class="
               sentRequest ? 'secondary-button cancel-req-btn' : 'primary-button'
             "
@@ -423,7 +430,7 @@ onMounted(() => {
 
           <!-- 右侧删除按钮（仅作者可见，且未有订单） -->
           <button
-            v-if="isAuthor && !demandDetail.orderId"
+            v-if="isAuthor && !demandDetail.orderId && demandDetail.demandStatus === 'OPEN'"
             class="danger-button delete-btn"
             type="button"
             @click="showDeleteConfirmModal = true"
@@ -1469,5 +1476,40 @@ onMounted(() => {
 .comment-bar__input:focus {
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
+}
+
+.demand-status-badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-left: 12px;
+  vertical-align: middle;
+}
+
+.demand-status--open {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.demand-status--in_progress {
+  color: #1e40af;
+  background: #dbeafe;
+}
+
+.demand-status--completed {
+  color: #6b21a8;
+  background: #f3e8ff;
+}
+
+.demand-status--canceled {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.demand-status--expired {
+  color: #78716c;
+  background: #f5f5f4;
 }
 </style>

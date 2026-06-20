@@ -4,6 +4,7 @@ import com.campushub.campusbackend.application.content.dto.request.DemandListQue
 import com.campushub.campusbackend.application.content.dto.request.InformationListQuery;
 import com.campushub.campusbackend.domain.content.enums.ContentStatus;
 import com.campushub.campusbackend.domain.content.enums.ContentType;
+import com.campushub.campusbackend.domain.content.enums.DemandStatus;
 import com.campushub.campusbackend.domain.content.enums.DemandTag;
 import com.campushub.campusbackend.domain.content.enums.InformationTag;
 import com.campushub.campusbackend.domain.content.model.DemandContent;
@@ -365,6 +366,10 @@ public class MysqlContentRepository implements ContentRepository {
                 String likeValue = "%\"" + query.getTag().trim() + "\"%";
                 predicates.add(builder.like(root.get("tags").as(String.class), likeValue));
             }
+            if (query != null && query.getDemandStatus() != null && !query.getDemandStatus().isBlank()) {
+                DemandStatus status = DemandStatus.valueOf(query.getDemandStatus().trim().toUpperCase(Locale.ROOT));
+                predicates.add(builder.equal(root.get("demandStatus"), status));
+            }
             return builder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
     }
@@ -410,6 +415,10 @@ public class MysqlContentRepository implements ContentRepository {
             if (query != null && query.getTag() != null && !query.getTag().isBlank()) {
                 String likeValue = "%\"" + query.getTag().trim() + "\"%";
                 predicates.add(builder.like(root.get("tags").as(String.class), likeValue));
+            }
+            if (query != null && query.getDemandStatus() != null && !query.getDemandStatus().isBlank()) {
+                DemandStatus status = DemandStatus.valueOf(query.getDemandStatus().trim().toUpperCase(Locale.ROOT));
+                predicates.add(builder.equal(root.get("demandStatus"), status));
             }
             return builder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };

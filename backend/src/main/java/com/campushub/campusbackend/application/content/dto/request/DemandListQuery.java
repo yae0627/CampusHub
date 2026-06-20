@@ -7,6 +7,7 @@ public class DemandListQuery {
     private String campus;
     private String tag;
     private String sortBy;
+    private String demandStatus;
     private int page = 1;
     private int pageSize = 10;
 
@@ -32,6 +33,14 @@ public class DemandListQuery {
 
     public void setSortBy(String sortBy) {
         this.sortBy = sortBy;
+    }
+
+    public String getDemandStatus() {
+        return demandStatus;
+    }
+
+    public void setDemandStatus(String demandStatus) {
+        this.demandStatus = demandStatus;
     }
 
     public int getPage() {

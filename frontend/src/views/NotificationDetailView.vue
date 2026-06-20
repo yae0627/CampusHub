@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { TransactionOrder, Level, BalanceTwo, Config, Down, Right } from "@icon-park/vue-next";
 import PageLayout from "../components/PageLayout.vue";
@@ -8,6 +8,7 @@ import BackToTop from "../components/BackToTop.vue";
 import { useAuth } from "../composables/useAuth";
 import messageApi from "../services/messageApi";
 import { getOrderDetail } from "../services/orderApi";
+import { disputeApi } from "../services/disputeApi";
 
 const router = useRouter();
 const route = useRoute();
@@ -19,15 +20,18 @@ const loading = ref(false);
 const error = ref(null);
 const notificationsListRef = ref(null);
 
-// 订单通知分组数据：{ orderId, demandTitle, latestNotif, notifications[] }
+// 分组数据
 const orderGroups = ref([]);
-// 展开的订单 ID 集合
-const expandedOrders = ref(new Set());
+const conflictGroups = ref([]);
+// 展开的分组 ID 集合
+const expandedGroups = ref(new Set());
 
 const NOTIF_TYPES = ["ORDER_NOTIFICATION", "CREDIT_NOTIFICATION", "CONFLICT_NOTIFICATION", "SYSTEM_NOTIFICATION"];
 const idParam = computed(() => route.params.id);
 const isTypeView = computed(() => NOTIF_TYPES.includes(idParam.value));
 const isOrderTypeView = computed(() => isTypeView.value && idParam.value === "ORDER_NOTIFICATION");
+const isConflictTypeView = computed(() => isTypeView.value && idParam.value === "CONFLICT_NOTIFICATION");
+const isGroupedTypeView = computed(() => isOrderTypeView.value || isConflictTypeView.value);
 
 const filteredNotifications = computed(() => {
   if (!allNotifications.value.length) return [];
@@ -69,6 +73,7 @@ function getDetailLink() {
   const { type, relatedId } = notification.value;
   if (type === "ORDER_NOTIFICATION" && relatedId) return `/orders/${relatedId}`;
   if (type === "CREDIT_NOTIFICATION") return "/credit";
+  if (type === "CONFLICT_NOTIFICATION" && relatedId) return `/disputes/${relatedId}`;
   return null;
 }
 
@@ -76,6 +81,7 @@ function getActionButtonText() {
   if (!notification.value) return "查看详情";
   if (notification.value.type === "ORDER_NOTIFICATION") return "查看订单";
   if (notification.value.type === "CREDIT_NOTIFICATION") return "查看信用";
+  if (notification.value.type === "CONFLICT_NOTIFICATION") return "查看纠纷";
   return "查看详情";
 }
 
@@ -117,23 +123,70 @@ async function buildOrderGroups(orderNotifs) {
     .sort((a, b) => new Date(b.latestNotif.createdDate) - new Date(a.latestNotif.createdDate));
 }
 
-function toggleExpand(orderId) {
-  const key = String(orderId);
-  const next = new Set(expandedOrders.value);
+async function buildConflictGroups(conflictNotifs) {
+  const disputeIdSet = new Set();
+  conflictNotifs.forEach((n) => {
+    if (n.relatedId) disputeIdSet.add(n.relatedId);
+  });
+
+  const disputeDetailMap = {};
+  await Promise.all(
+    [...disputeIdSet].map(async (disputeId) => {
+      try {
+        const res = await disputeApi.getDisputeDetail(disputeId);
+        const d = res?.data || res;
+        disputeDetailMap[disputeId] = d.reason || "";
+      } catch {
+        disputeDetailMap[disputeId] = "";
+      }
+    }),
+  );
+
+  const grouped = {};
+  conflictNotifs.forEach((n) => {
+    const did = n.relatedId || "0";
+    if (!grouped[did]) grouped[did] = [];
+    grouped[did].push(n);
+  });
+
+  conflictGroups.value = Object.entries(grouped)
+    .map(([disputeId, notifs]) => {
+      const sorted = notifs.sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate));
+      return {
+        disputeId: disputeId === "0" ? null : disputeId,
+        reason: disputeDetailMap[disputeId] || "",
+        latestNotif: sorted[0],
+        notifications: sorted,
+      };
+    })
+    .sort((a, b) => new Date(b.latestNotif.createdDate) - new Date(a.latestNotif.createdDate));
+}
+
+function toggleExpand(id) {
+  const key = String(id);
+  const next = new Set(expandedGroups.value);
   if (next.has(key)) {
     next.delete(key);
   } else {
     next.add(key);
   }
-  expandedOrders.value = next;
+  expandedGroups.value = next;
 }
 
-function isExpanded(orderId) {
-  return expandedOrders.value.has(String(orderId));
+function isExpanded(id) {
+  return expandedGroups.value.has(String(id));
 }
 
 function goToOrder(orderId) {
   if (orderId) router.push(`/orders/${orderId}`);
+}
+
+function goToDispute(disputeId) {
+  if (disputeId) router.push(`/disputes/${disputeId}`);
+}
+
+function goToSingleNotif(notif) {
+  if (notif?.notificationId) router.push(`/notifications/${notif.notificationId}`);
 }
 
 async function fetchNotification() {
@@ -150,6 +203,8 @@ async function fetchNotification() {
 
       if (idParam.value === "ORDER_NOTIFICATION") {
         await buildOrderGroups(typeNotifs);
+      } else if (idParam.value === "CONFLICT_NOTIFICATION") {
+        await buildConflictGroups(typeNotifs);
       }
 
       const typeUnread = typeNotifs.filter((n) => !n.isRead);
@@ -198,6 +253,10 @@ function selectNotification(notif) {
   }
 }
 
+watch(idParam, () => {
+  fetchNotification();
+});
+
 onMounted(() => {
   fetchNotification();
 });
@@ -208,7 +267,7 @@ onMounted(() => {
     <section class="design-shell">
       <section class="glass-card">
         <PageHeader
-          :title="isOrderTypeView ? '订单通知' : '通知详情'"
+          :title="isOrderTypeView ? '订单通知' : isConflictTypeView ? '冲突通知' : '通知详情'"
           :showSearch="false"
         />
 
@@ -292,23 +351,23 @@ onMounted(() => {
         </div>
 
         <!-- 订单通知：按订单号归并视图 -->
-        <div v-else-if="isOrderTypeView" class="order-grouped-view">
+        <div v-else-if="isOrderTypeView" class="grouped-view">
           <div v-if="orderGroups.length === 0" class="empty-tip">暂无订单通知</div>
 
           <div
             v-for="group in orderGroups"
             :key="group.orderId || 'unknown'"
-            class="order-group"
+            class="notif-group"
           >
-            <div class="order-group-header">
-              <div class="order-group-summary" @click="toggleExpand(group.orderId)">
+            <div class="notif-group-header">
+              <div class="notif-group-summary" @click="toggleExpand(group.orderId)">
                 <span class="expand-arrow">
                   <component :is="isExpanded(group.orderId) ? Down : Right" size="16" fill="currentColor" />
                 </span>
-                <div class="order-group-info">
-                  <div class="order-group-top">
-                    <span class="order-id">订单 #{{ group.orderId || '—' }}</span>
-                    <span v-if="group.demandTitle" class="demand-title">{{ group.demandTitle }}</span>
+                <div class="notif-group-info">
+                  <div class="notif-group-top">
+                    <span class="group-id">订单 #{{ group.orderId || '—' }}</span>
+                    <span v-if="group.demandTitle" class="group-subtitle">{{ group.demandTitle }}</span>
                   </div>
                   <p class="latest-content">{{ group.latestNotif.content }}</p>
                   <span class="latest-time">{{ new Date(group.latestNotif.createdDate).toLocaleString("zh-CN") }}</span>
@@ -316,7 +375,7 @@ onMounted(() => {
               </div>
               <button
                 v-if="group.orderId"
-                class="secondary-button order-link-btn"
+                class="secondary-button group-link-btn"
                 type="button"
                 @click="goToOrder(group.orderId)"
               >
@@ -324,24 +383,76 @@ onMounted(() => {
               </button>
             </div>
 
-            <div v-if="isExpanded(group.orderId)" class="order-group-detail">
+            <div v-if="isExpanded(group.orderId)" class="notif-group-detail">
               <div
                 v-for="notif in group.notifications"
                 :key="notif.notificationId"
-                class="order-notif-item"
+                class="group-notif-item"
                 :class="{ 'is-unread': !notif.isRead }"
+                @click="goToSingleNotif(notif)"
               >
-                <div class="order-notif-header">
-                  <span class="order-notif-title">{{ notif.title }}</span>
-                  <span class="order-notif-time">{{ new Date(notif.createdDate).toLocaleString("zh-CN") }}</span>
+                <div class="group-notif-header">
+                  <span class="group-notif-title">{{ notif.title }}</span>
+                  <span class="group-notif-time">{{ new Date(notif.createdDate).toLocaleString("zh-CN") }}</span>
                 </div>
-                <p class="order-notif-content">{{ notif.content }}</p>
+                <p class="group-notif-content">{{ notif.content }}</p>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 非订单类型列表视图 -->
+        <!-- 冲突通知：按纠纷号归并视图 -->
+        <div v-else-if="isConflictTypeView" class="grouped-view">
+          <div v-if="conflictGroups.length === 0" class="empty-tip">暂无冲突通知</div>
+
+          <div
+            v-for="group in conflictGroups"
+            :key="group.disputeId || 'unknown'"
+            class="notif-group"
+          >
+            <div class="notif-group-header">
+              <div class="notif-group-summary" @click="toggleExpand(group.disputeId)">
+                <span class="expand-arrow">
+                  <component :is="isExpanded(group.disputeId) ? Down : Right" size="16" fill="currentColor" />
+                </span>
+                <div class="notif-group-info">
+                  <div class="notif-group-top">
+                    <span class="group-id">纠纷 #{{ group.disputeId || '—' }}</span>
+                    <span v-if="group.reason" class="group-subtitle">{{ group.reason }}</span>
+                  </div>
+                  <p class="latest-content">{{ group.latestNotif.content }}</p>
+                  <span class="latest-time">{{ new Date(group.latestNotif.createdDate).toLocaleString("zh-CN") }}</span>
+                </div>
+              </div>
+              <button
+                v-if="group.disputeId"
+                class="secondary-button group-link-btn"
+                type="button"
+                @click="goToDispute(group.disputeId)"
+              >
+                查看纠纷
+              </button>
+            </div>
+
+            <div v-if="isExpanded(group.disputeId)" class="notif-group-detail">
+              <div
+                v-for="notif in group.notifications"
+                :key="notif.notificationId"
+                class="group-notif-item"
+                :class="{ 'is-unread': !notif.isRead }"
+                @click="goToSingleNotif(notif)"
+              >
+                <div class="group-notif-header">
+                  <span class="group-notif-title">{{ notif.title }}</span>
+                  <span class="group-notif-time">{{ new Date(notif.createdDate).toLocaleString("zh-CN") }}</span>
+                </div>
+                <p class="group-notif-content">{{ notif.content }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 其他类型列表视图 -->
         <div v-else-if="isTypeView" class="type-list-view">
           <div class="notification-header">
             <span class="notification-icon">
@@ -357,6 +468,7 @@ onMounted(() => {
               :key="notif.notificationId"
               class="type-item"
               :class="{ 'is-unread': !notif.isRead }"
+              @click="goToSingleNotif(notif)"
             >
               <div class="type-item-header">
                 <span class="type-item-title">{{ notif.title }}</span>
@@ -579,27 +691,27 @@ onMounted(() => {
   color: var(--color-text-soft);
 }
 
-/* 订单归并视图 */
-.order-grouped-view {
+/* 归并分组视图 */
+.grouped-view {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.order-group {
+.notif-group {
   background: var(--bg-soft);
   border-radius: 12px;
   overflow: hidden;
 }
 
-.order-group-header {
+.notif-group-header {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
 }
 
-.order-group-summary {
+.notif-group-summary {
   flex: 1;
   display: flex;
   align-items: flex-start;
@@ -615,26 +727,26 @@ onMounted(() => {
   transition: transform 0.2s ease;
 }
 
-.order-group-info {
+.notif-group-info {
   flex: 1;
   min-width: 0;
 }
 
-.order-group-top {
+.notif-group-top {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-bottom: 4px;
 }
 
-.order-id {
+.group-id {
   font-weight: 700;
   font-size: 0.9rem;
   color: var(--color-primary-hover);
   flex-shrink: 0;
 }
 
-.demand-title {
+.group-subtitle {
   font-size: 0.85rem;
   color: var(--color-heading);
   overflow: hidden;
@@ -659,7 +771,7 @@ onMounted(() => {
   color: var(--color-text-soft);
 }
 
-.order-link-btn {
+.group-link-btn {
   flex-shrink: 0;
   min-height: 34px;
   padding: 0 14px;
@@ -667,7 +779,7 @@ onMounted(() => {
 }
 
 /* 展开的详情 */
-.order-group-detail {
+.notif-group-detail {
   border-top: 1px solid var(--line-default);
   padding: 8px 16px 12px;
   display: flex;
@@ -675,17 +787,23 @@ onMounted(() => {
   gap: 8px;
 }
 
-.order-notif-item {
+.group-notif-item {
   padding: 10px 14px;
   background: var(--bg-card);
   border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
 }
 
-.order-notif-item.is-unread {
+.group-notif-item:hover {
+  background: var(--bg-mute);
+}
+
+.group-notif-item.is-unread {
   border-left: 3px solid var(--color-primary);
 }
 
-.order-notif-header {
+.group-notif-header {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -693,19 +811,19 @@ onMounted(() => {
   margin-bottom: 4px;
 }
 
-.order-notif-title {
+.group-notif-title {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-heading);
 }
 
-.order-notif-time {
+.group-notif-time {
   font-size: 0.75rem;
   color: var(--color-text-soft);
   flex-shrink: 0;
 }
 
-.order-notif-content {
+.group-notif-content {
   margin: 0;
   font-size: 0.82rem;
   color: var(--color-text);
@@ -727,6 +845,12 @@ onMounted(() => {
   padding: 14px 16px;
   background: var(--bg-soft);
   border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.type-item:hover {
+  background: var(--bg-mute);
 }
 
 .type-item.is-unread {

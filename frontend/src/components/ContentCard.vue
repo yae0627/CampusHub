@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { ThumbsUp, Star, PreviewOpen, Comment } from "@icon-park/vue-next";
+import { toChineseDemandStatus } from "../utils/statusConverter";
 
 const props = defineProps({
   item: {
@@ -67,6 +68,14 @@ const authorDisplayName = computed(
         style="vertical-align: middle; transform: translateY(2.5px)"
       />
     </button>
+
+    <!-- 需求状态徽章（封面左上角） -->
+    <span
+      v-if="isDemand && item.status"
+      :class="['demand-status-badge', `demand-status--${item.status.toLowerCase()}`]"
+    >
+      {{ toChineseDemandStatus(item.status) }}
+    </span>
 
     <!-- 封面图 -->
     <div class="card-cover">
@@ -167,6 +176,45 @@ const authorDisplayName = computed(
 
 .favorite-toggle--active {
   color: var(--warning);
+}
+
+.demand-status-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.demand-status--open {
+  color: #166534;
+  background: rgba(220, 252, 231, 0.9);
+}
+
+.demand-status--in_progress {
+  color: #1e40af;
+  background: rgba(219, 234, 254, 0.9);
+}
+
+.demand-status--completed {
+  color: #6b21a8;
+  background: rgba(243, 232, 255, 0.9);
+}
+
+.demand-status--canceled {
+  color: #991b1b;
+  background: rgba(254, 226, 226, 0.9);
+}
+
+.demand-status--expired {
+  color: #78716c;
+  background: rgba(245, 245, 244, 0.9);
 }
 
 .card-cover {

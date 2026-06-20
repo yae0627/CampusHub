@@ -17,6 +17,7 @@ import SearchInput from "../components/SearchInput.vue";
 import BackToTop from "../components/BackToTop.vue";
 import { useContentMapper } from "../composables/useContentMapper";
 import { useContentActions } from "../composables/useContentActions";
+import { useDemandFilter } from "../composables/useDemandFilter";
 import { useAuth } from "../composables/useAuth";
 import {
   BalanceTwo,
@@ -106,6 +107,8 @@ const helpCards = ref([]);
 // 资讯卡片列表
 const infoCards = ref([]);
 
+const { statusFilter, filterTabs, sortedDemands, setStatusFilter } = useDemandFilter(helpCards, { defaultFilter: "OPEN" });
+
 // ===== 数据获取函数 =====
 // 并发获取需求和资讯列表，以及用户的收藏列表（如果已登录），并进行同步
 async function fetchData() {
@@ -147,9 +150,10 @@ const currentCards = computed(() =>
 
 // 根据搜索关键词、标签、校区进行多条件过滤
 const filteredCards = computed(() => {
+  const source = activeTab.value === "help" ? sortedDemands.value : infoCards.value;
   const keyword = searchKeyword.value.trim().toLowerCase();
 
-  return currentCards.value.filter((card) => {
+  return source.filter((card) => {
     const keywordMatched =
       !keyword ||
       card.title.toLowerCase().includes(keyword) ||
@@ -390,6 +394,18 @@ onUnmounted(() => {
           </button>
         </div>
       </transition>
+
+      <div v-if="activeTab === 'help'" class="status-filter-row">
+        <button
+          v-for="tab in filterTabs"
+          :key="tab.key"
+          :class="['status-tab', { 'status-tab--active': statusFilter === tab.key }]"
+          type="button"
+          @click="setStatusFilter(tab.key)"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
 
       <div class="tab-row">
         <button
@@ -720,6 +736,34 @@ onUnmounted(() => {
 }
 
 .tag-chip--active {
+  color: var(--text-inverse);
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary);
+}
+
+.status-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.status-tab {
+  border: 1px solid var(--line-default);
+  background: var(--bg-card);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 0.82rem;
+  color: var(--color-heading);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.status-tab:hover {
+  border-color: var(--color-primary);
+}
+
+.status-tab--active {
   color: var(--text-inverse);
   border-color: var(--color-primary-hover);
   background: var(--color-primary);

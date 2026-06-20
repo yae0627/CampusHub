@@ -18,6 +18,8 @@ export const contentHandlers = [
     );
 
     if (userIdParam) items = items.filter((d) => d.authorId === userIdParam);
+    const demandStatusParam = url.searchParams.get("demandStatus");
+    if (demandStatusParam) items = items.filter((d) => d.demandStatus === demandStatusParam);
     return new Response(
       JSON.stringify({
         data: { items, total: items.length, page: 1, pageSize: 100 },
@@ -69,7 +71,8 @@ export const contentHandlers = [
       authorId: user.userId,
       authorName: user.nickname || "用户",
       createdDate: new Date().toISOString().split("T")[0],
-      status: "进行中",
+      status: "接单中",
+      demandStatus: "OPEN",
     };
     store.demands.push(newDemand);
     return new Response(

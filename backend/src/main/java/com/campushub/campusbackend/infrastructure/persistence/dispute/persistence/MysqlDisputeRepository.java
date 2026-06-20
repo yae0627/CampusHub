@@ -8,11 +8,8 @@ import com.campushub.campusbackend.infrastructure.persistence.dispute.jpa.Spring
 import com.campushub.campusbackend.infrastructure.persistence.dispute.jpa.SpringDataDisputeJpaRepository;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
-import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
@@ -142,18 +139,6 @@ public class MysqlDisputeRepository implements DisputeRepository {
         return imageJpaRepository.findByDisputeIdOrderByDisplayOrderAsc(disputeId).stream()
             .map(DisputeImageJpaEntity::getImageId)
             .toList();
-    }
-
-    private Map<Long, List<Long>> batchLoadImageIds(List<Long> disputeIds) {
-        if (disputeIds == null || disputeIds.isEmpty()) {
-            return Map.of();
-        }
-        return imageJpaRepository.findByDisputeIdInOrderByDisplayOrderAsc(disputeIds).stream()
-            .collect(Collectors.groupingBy(
-                DisputeImageJpaEntity::getDisputeId,
-                LinkedHashMap::new,
-                Collectors.mapping(DisputeImageJpaEntity::getImageId, Collectors.toList())
-            ));
     }
 
     private void saveImages(Long disputeId, List<Long> imageIds) {

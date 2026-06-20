@@ -100,4 +100,22 @@ public interface DisputeApplicationService {
      * @return 裁定结果
      */
     AdjudicateDisputeResponse adjudicateDispute(Long disputeId, AdjudicateDisputeRequest request, Long adminId);
+
+    /**
+     * 投诉方发起和解，直接结束纠纷（跳过管理员审查），不对信用分操作。
+     *
+     * @param currentUserId 当前用户 ID（必须是投诉方）
+     * @param disputeId 纠纷 ID
+     * @return 裁定结果
+     */
+    AdjudicateDisputeResponse reconcileDispute(Long currentUserId, Long disputeId);
+
+    /**
+     * 投诉方撤回纠纷，直接关闭纠纷。
+     *
+     * @param currentUserId 当前用户 ID（必须是投诉方）
+     * @param disputeId 纠纷 ID
+     * @return 裁定结果
+     */
+    AdjudicateDisputeResponse withdrawDispute(Long currentUserId, Long disputeId);
 }

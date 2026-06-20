@@ -18,7 +18,8 @@ export function useDisputes() {
       const response = await disputeApi.getDisputeList({
         scope: "all", // 获取全部数据
       });
-      allDisputes.value = response?.data || [];
+      const payload = response?.data;
+      allDisputes.value = Array.isArray(payload) ? payload : (payload?.items || []);
     } catch (err) {
       error.value = "无法加载纠纷列表，请稍后再试。";
       console.error(err);
@@ -33,34 +34,25 @@ export function useDisputes() {
 
     // 根据 scope 筛选（我的纠纷 vs 全部纠纷）
     if (activeTab.value === "my") {
-      // 获取当前用户信息（从 localStorage 或其他方式）
       const userStr = localStorage.getItem("campushub_user");
       const currentUser = userStr ? JSON.parse(userStr) : null;
       if (currentUser?.userId) {
         filtered = filtered.filter(
           (d) =>
-            d.publisherId === currentUser.userId ||
-            d.takerId === currentUser.userId,
+            d.complainantId === currentUser.userId ||
+            d.respondentId === currentUser.userId,
         );
       }
     }
 
     // 根据显示状态筛选（进行中 vs 已结束）
     if (displayStatus.value === "ongoing") {
-      // 进行中：显示未关闭的纠纷
       filtered = filtered.filter(
-        (d) =>
-          d.status !== "已关闭" &&
-          d.status !== "已解决" &&
-          d.status !== "已驳回",
+        (d) => d.status === "OPEN" || d.status === "PROCESSING",
       );
     } else if (displayStatus.value === "ended") {
-      // 已结束：显示已关闭的纠纷
       filtered = filtered.filter(
-        (d) =>
-          d.status === "已关闭" ||
-          d.status === "已解决" ||
-          d.status === "已驳回",
+        (d) => d.status === "RESOLVED" || d.status === "REJECTED",
       );
     }
 
@@ -69,11 +61,12 @@ export function useDisputes() {
       const keyword = searchKeyword.value.trim().toLowerCase();
       filtered = filtered.filter((d) => {
         return (
-          (d.title && d.title.toLowerCase().includes(keyword)) ||
-          (d.description && d.description.toLowerCase().includes(keyword)) ||
+          (d.reason && d.reason.toLowerCase().includes(keyword)) ||
           (d.demandTitle && d.demandTitle.toLowerCase().includes(keyword)) ||
-          (d.disputeId && d.disputeId.toLowerCase().includes(keyword)) ||
-          (d.orderId && d.orderId.toLowerCase().includes(keyword))
+          (d.complainantName && d.complainantName.toLowerCase().includes(keyword)) ||
+          (d.respondentName && d.respondentName.toLowerCase().includes(keyword)) ||
+          (d.disputeId && String(d.disputeId).toLowerCase().includes(keyword)) ||
+          (d.orderId && String(d.orderId).toLowerCase().includes(keyword))
         );
       });
     }

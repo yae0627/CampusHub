@@ -198,6 +198,9 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
 
         // 双方都确认取消 → 订单已取消
         if (order.getStatus() == OrderStatus.CANCELED) {
+            checkAndApplyPendingBan(order.getClientId());
+            checkAndApplyPendingBan(order.getProviderId());
+
             eventPublisher.publish(new OrderCanceledEvent(
                 order.getOrderId(), order.getDemandId(), order.getClientId(), order.getProviderId()));
 
@@ -527,6 +530,19 @@ public class OrderApplicationServiceImpl implements OrderApplicationService {
         item.setMessage(req.getRequestMessage());
         item.setCreatedDate(req.getCreatedDate());
         return item;
+    }
+
+    private void checkAndApplyPendingBan(Long userId) {
+        userRepository.findById(userId).ifPresent(user -> {
+            if (user.getPendingStatus() == com.campushub.campusbackend.domain.user.enums.UserStatus.BANNED) {
+                int activeCount = orderRepository.countActiveByPartyId(userId);
+                if (activeCount == 0) {
+                    user.setStatus(com.campushub.campusbackend.domain.user.enums.UserStatus.BANNED);
+                    user.setPendingStatus(null);
+                    userRepository.save(user);
+                }
+            }
+        });
     }
 
     private User requireUser(Long userId) {

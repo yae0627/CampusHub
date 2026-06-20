@@ -126,6 +126,7 @@ public class MysqlUserRepository implements UserRepository {
         user.setUpdatedDate(entity.getUpdatedDate());
         user.setIdentity(entity.getIdentity());
         user.setStatus(entity.getStatus());
+        user.setPendingStatus(entity.getPendingStatus());
         return user;
     }
 
@@ -149,6 +150,7 @@ public class MysqlUserRepository implements UserRepository {
         entity.setUpdatedDate(user.getUpdatedDate());
         entity.setIdentity(user.getIdentity());
         entity.setStatus(user.getStatus());
+        entity.setPendingStatus(user.getPendingStatus());
         return entity;
     }
 }

@@ -25,7 +25,6 @@ const {
   imageIds,
   loading,
   error,
-  feedback,
   currentTagOptions,
   toggleTag,
   submit,
@@ -46,11 +45,6 @@ const campusOptions = getCampusOptions();
         <!-- 错误提示 -->
         <div v-if="error" class="alert alert--error">
           <p>{{ error }}</p>
-        </div>
-
-        <!-- 成功提示 -->
-        <div v-if="feedback" class="alert alert--success">
-          <p>{{ feedback }}</p>
         </div>
 
         <!-- 发布类型选择 -->

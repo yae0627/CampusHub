@@ -6,13 +6,11 @@ import com.campushub.campusbackend.domain.dispute.enums.DisputeStatus;
 import java.time.LocalDateTime;
 
 /**
- * 纠纷裁定完成事件：当管理员对纠纷做出裁定（RESOLVED 或 REJECTED）时发布。
- * 
- * 该事件携带纠纷裁定结果，用于：
- * 1. 信用分计算：败诉方扣除信用分
- * 2. 纠纷状态通知：通知双方当事人裁定结果
- * 
- * 纠纷是一种社区仲裁机制，通过公众投票辅助管理员做出公正裁定。
+ * 纠纷完成事件：管理员裁定 / 投诉方和解 / 投诉方撤回时发布。
+ *
+ * 该事件携带纠纷结果，用于：
+ * 1. 信用分计算：败诉方扣除信用分（和解/撤回时跳过）
+ * 2. 纠纷状态通知：通知双方当事人结果
  */
 public class DisputeCompletedEvent extends DomainEvent {
 
@@ -26,25 +24,23 @@ public class DisputeCompletedEvent extends DomainEvent {
     private final int opposingCount;
     private final LocalDateTime resolvedDate;
     private final AdjudicateDecision decision;
+    private final boolean noCreditImpact;
 
-    /**
-     * 构造纠纷裁定完成事件。
-     *
-     * @param disputeId       纠纷ID
-     * @param orderId         关联订单ID
-     * @param complainantId   投诉人ID
-     * @param respondentId    被投诉人ID
-     * @param status          裁定后状态（RESOLVED 或 REJECTED）
-     * @param resolution      裁定结论/驳回理由
-     * @param supportingCount 支持票数
-     * @param opposingCount   反对票数
-     * @param resolvedDate    裁定时间
-     */
     public DisputeCompletedEvent(Long disputeId, Long orderId,
                                   Long complainantId, Long respondentId,
                                   DisputeStatus status, String resolution,
                                   int supportingCount, int opposingCount,
                                   LocalDateTime resolvedDate, AdjudicateDecision decision) {
+        this(disputeId, orderId, complainantId, respondentId, status, resolution,
+            supportingCount, opposingCount, resolvedDate, decision, false);
+    }
+
+    public DisputeCompletedEvent(Long disputeId, Long orderId,
+                                  Long complainantId, Long respondentId,
+                                  DisputeStatus status, String resolution,
+                                  int supportingCount, int opposingCount,
+                                  LocalDateTime resolvedDate, AdjudicateDecision decision,
+                                  boolean noCreditImpact) {
         this.disputeId = disputeId;
         this.orderId = orderId;
         this.complainantId = complainantId;
@@ -55,6 +51,7 @@ public class DisputeCompletedEvent extends DomainEvent {
         this.opposingCount = opposingCount;
         this.resolvedDate = resolvedDate;
         this.decision = decision;
+        this.noCreditImpact = noCreditImpact;
     }
 
     /**
@@ -111,5 +108,9 @@ public class DisputeCompletedEvent extends DomainEvent {
 
     public AdjudicateDecision getDecision() {
         return decision;
+    }
+
+    public boolean isNoCreditImpact() {
+        return noCreditImpact;
     }
 }

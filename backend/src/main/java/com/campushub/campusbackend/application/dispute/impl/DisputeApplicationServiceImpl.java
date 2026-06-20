@@ -12,6 +12,8 @@ import com.campushub.campusbackend.application.dispute.dto.response.VoteDisputeR
 import com.campushub.campusbackend.application.dispute.service.DisputeApplicationService;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
+import com.campushub.campusbackend.domain.content.model.DemandContent;
+import com.campushub.campusbackend.domain.content.repository.ContentRepository;
 import com.campushub.campusbackend.domain.dispute.enums.AdjudicateDecision;
 import com.campushub.campusbackend.domain.dispute.enums.VoteType;
 import com.campushub.campusbackend.domain.dispute.model.Dispute;
@@ -31,8 +33,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -51,17 +55,20 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
     private final DisputeVoteRepository disputeVoteRepository;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
+    private final ContentRepository contentRepository;
     private final DomainEventPublisher eventPublisher;
 
     public DisputeApplicationServiceImpl(DisputeRepository disputeRepository,
                                           DisputeVoteRepository disputeVoteRepository,
                                           OrderRepository orderRepository,
                                           UserRepository userRepository,
+                                          ContentRepository contentRepository,
                                           DomainEventPublisher eventPublisher) {
         this.disputeRepository = disputeRepository;
         this.disputeVoteRepository = disputeVoteRepository;
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
+        this.contentRepository = contentRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -144,6 +151,19 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
             disputePage = disputeRepository.findAll(PageRequest.of(safePage - 1, safePageSize));
         }
 
+        // 批量预加载关联订单和需求，避免 N+1
+        List<Long> orderIds = disputePage.getContent().stream()
+            .map(Dispute::getOrderId).distinct().toList();
+        Map<Long, Order> orderMap = orderRepository.findAllByIds(orderIds).stream()
+            .collect(Collectors.toMap(Order::getOrderId, Function.identity()));
+        Map<Long, DemandContent> demandMap = Map.of();
+        if (!orderMap.isEmpty()) {
+            List<Long> demandIds = orderMap.values().stream()
+                .map(Order::getDemandId).distinct().toList();
+            demandMap = contentRepository.findAllDemandsByIds(demandIds).stream()
+                .collect(Collectors.toMap(DemandContent::getContentId, Function.identity()));
+        }
+
         List<DisputeListItemResponse> items = new ArrayList<>();
         for (Dispute dispute : disputePage.getContent()) {
             tryAutoClose(dispute);
@@ -154,8 +174,20 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
             item.setStatus(dispute.getStatus().name());
             item.setSupportCount(dispute.getSupportingCount());
             item.setOpposeCount(dispute.getOpposingCount());
+            item.setComplainantId(dispute.getComplainantId());
             item.setComplainantName(getUserNickname(dispute.getComplainantId()));
+            item.setRespondentId(dispute.getRespondentId());
             item.setRespondentName(getUserNickname(dispute.getRespondentId()));
+
+            Order order = orderMap.get(dispute.getOrderId());
+            if (order != null) {
+                DemandContent demand = demandMap.get(order.getDemandId());
+                if (demand != null) {
+                    item.setDemandId(demand.getContentId());
+                    item.setDemandTitle(demand.getTitle());
+                }
+            }
+
             item.setCreatedDate(dispute.getCreatedDate());
             items.add(item);
         }
@@ -321,6 +353,68 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
         return response;
     }
 
+    @Override
+    @Transactional
+    public AdjudicateDisputeResponse reconcileDispute(Long currentUserId, Long disputeId) {
+        Dispute dispute = disputeRepository.findById(disputeId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.DISPUTE_NOT_FOUND));
+        tryAutoClose(dispute);
+
+        if (!dispute.isOpen()) {
+            throw new BusinessException(ErrorCode.DISPUTE_NOT_OPEN);
+        }
+        if (!Objects.equals(currentUserId, dispute.getComplainantId())) {
+            throw new BusinessException(ErrorCode.DISPUTE_ACCESS_DENIED, "只有投诉方可以发起和解");
+        }
+
+        dispute.reconcile();
+        disputeRepository.save(dispute);
+
+        eventPublisher.publish(new DisputeCompletedEvent(
+            dispute.getDisputeId(), dispute.getOrderId(),
+            dispute.getComplainantId(), dispute.getRespondentId(),
+            dispute.getStatus(), dispute.getResolution(),
+            dispute.getSupportingCount(), dispute.getOpposingCount(),
+            dispute.getResolvedDate(), null, true));
+
+        AdjudicateDisputeResponse response = new AdjudicateDisputeResponse();
+        response.setDisputeId(dispute.getDisputeId());
+        response.setStatus(dispute.getStatus().name());
+        response.setResolvedDate(dispute.getResolvedDate());
+        return response;
+    }
+
+    @Override
+    @Transactional
+    public AdjudicateDisputeResponse withdrawDispute(Long currentUserId, Long disputeId) {
+        Dispute dispute = disputeRepository.findById(disputeId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.DISPUTE_NOT_FOUND));
+        tryAutoClose(dispute);
+
+        if (!dispute.isOpen()) {
+            throw new BusinessException(ErrorCode.DISPUTE_NOT_OPEN);
+        }
+        if (!Objects.equals(currentUserId, dispute.getComplainantId())) {
+            throw new BusinessException(ErrorCode.DISPUTE_ACCESS_DENIED, "只有投诉方可以撤回纠纷");
+        }
+
+        dispute.withdraw();
+        disputeRepository.save(dispute);
+
+        eventPublisher.publish(new DisputeCompletedEvent(
+            dispute.getDisputeId(), dispute.getOrderId(),
+            dispute.getComplainantId(), dispute.getRespondentId(),
+            dispute.getStatus(), dispute.getResolution(),
+            dispute.getSupportingCount(), dispute.getOpposingCount(),
+            dispute.getResolvedDate(), null, true));
+
+        AdjudicateDisputeResponse response = new AdjudicateDisputeResponse();
+        response.setDisputeId(dispute.getDisputeId());
+        response.setStatus(dispute.getStatus().name());
+        response.setResolvedDate(dispute.getResolvedDate());
+        return response;
+    }
+
     // ---------- 懒更新 ----------
 
     /**
@@ -412,6 +506,13 @@ public class DisputeApplicationServiceImpl implements DisputeApplicationService 
         response.setResolution(dispute.getResolution());
         response.setCreatedDate(dispute.getCreatedDate());
         response.setResolvedDate(dispute.getResolvedDate());
+
+        orderRepository.findById(dispute.getOrderId()).ifPresent(order ->
+            contentRepository.findDemandById(order.getDemandId()).ifPresent(demand -> {
+                response.setDemandId(demand.getContentId());
+                response.setDemandTitle(demand.getTitle());
+            })
+        );
         return response;
     }
 

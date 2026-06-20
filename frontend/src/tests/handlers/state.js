@@ -50,6 +50,7 @@ const store = {
       authorName: "测试用户1",
       createdDate: "2026-05-19",
       status: "进行中",
+      demandStatus: "IN_PROGRESS",
     },
     {
       contentId: "d-002",
@@ -63,6 +64,7 @@ const store = {
       authorName: "测试用户2",
       createdDate: "2026-05-18",
       status: "进行中",
+      demandStatus: "IN_PROGRESS",
       needApproval: false,
       images: [
         { url: "https://picsum.photos/450/450?random=1" },
@@ -81,6 +83,7 @@ const store = {
       authorName: "测试用户1",
       createdDate: "2026-05-10",
       status: "已完成",
+      demandStatus: "COMPLETED",
     },
     {
       contentId: "d-004",
@@ -94,6 +97,7 @@ const store = {
       authorName: "测试用户1",
       createdDate: "2026-05-08",
       status: "已取消",
+      demandStatus: "CANCELED",
     },
     {
       contentId: "d-005",
@@ -107,6 +111,7 @@ const store = {
       authorName: "测试用户2",
       createdDate: "2026-05-20",
       status: "纠纷中",
+      demandStatus: "IN_PROGRESS",
     },
   ],
 
@@ -476,7 +481,7 @@ const store = {
       title: "纠纷已发起",
       content: "您已发起纠纷，纠纷编号：disp-001，等待处理",
       isRead: false,
-      relatedId: "ord-005",
+      relatedId: "disp-001",
       createdDate: "2026-05-22T10:00:00Z",
     },
     {
@@ -486,7 +491,7 @@ const store = {
       title: "纠纷裁定结果",
       content: "纠纷已被管理员裁定，结果：已裁定，纠纷编号：disp-001",
       isRead: true,
-      relatedId: "ord-005",
+      relatedId: "disp-001",
       createdDate: "2026-05-20T16:00:00Z",
     },
   ],

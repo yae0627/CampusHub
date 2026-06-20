@@ -122,6 +122,32 @@ public class DisputeController {
         return ResponseEntity.ok(ApiResponse.success("撤销投票成功", response));
     }
 
+    /**
+     * 投诉方发起和解。
+     */
+    @PostMapping("/disputes/{disputeId}/reconcile")
+    public ResponseEntity<ApiResponse<AdjudicateDisputeResponse>> reconcileDispute(
+        @PathVariable Long disputeId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        AdjudicateDisputeResponse response = disputeApplicationService.reconcileDispute(currentUserId, disputeId);
+        return ResponseEntity.ok(ApiResponse.success("纠纷已和解", response));
+    }
+
+    /**
+     * 投诉方撤回纠纷。
+     */
+    @PostMapping("/disputes/{disputeId}/withdraw")
+    public ResponseEntity<ApiResponse<AdjudicateDisputeResponse>> withdrawDispute(
+        @PathVariable Long disputeId,
+        @RequestHeader(name = "Authorization", required = false) String authorizationHeader
+    ) {
+        Long currentUserId = requireCurrentUserId(authorizationHeader);
+        AdjudicateDisputeResponse response = disputeApplicationService.withdrawDispute(currentUserId, disputeId);
+        return ResponseEntity.ok(ApiResponse.success("纠纷已撤回", response));
+    }
+
     // ===== 管理员接口 =====
 
     /**

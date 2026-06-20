@@ -4,6 +4,7 @@ import { getUserDemands, getUserInformation } from "../services/userApi";
 import { getMyOrders } from "../services/orderApi";
 import { getCurrentUser } from "../services/httpClient";
 import { useContentMapper } from "./useContentMapper";
+import { useDemandFilter } from "./useDemandFilter";
 
 export function useDirectory() {
   const route = useRoute();
@@ -21,10 +22,12 @@ export function useDirectory() {
   const infoList = ref([]);
   const orderList = ref([]);
 
+  const { statusFilter, filterTabs, sortedDemands, setStatusFilter } = useDemandFilter(demandList);
+
   const current = computed(() => {
     const source =
       activeTab.value === "demand"
-        ? demandList.value
+        ? sortedDemands.value
         : activeTab.value === "info"
           ? infoList.value
           : orderList.value;
@@ -101,5 +104,8 @@ export function useDirectory() {
     current,
     fetchDirectoryData,
     syncStateToUrl,
+    statusFilter,
+    filterTabs,
+    setStatusFilter,
   };
 }
