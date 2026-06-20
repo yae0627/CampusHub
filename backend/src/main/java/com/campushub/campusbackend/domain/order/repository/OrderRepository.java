@@ -91,4 +91,20 @@ public interface OrderRepository {
      * @return 过期的待评价订单列表
      */
     List<Order> findExpiredPendingReviews();
+
+    /**
+     * 批量根据ID查询订单。
+     *
+     * @param orderIds 订单ID列表
+     * @return 订单列表
+     */
+    List<Order> findAllByIds(List<Long> orderIds);
+
+    /**
+     * 统计指定用户参与的活跃订单数（IN_PROGRESS 或 PENDING_REVIEW）。
+     *
+     * @param userId 用户ID
+     * @return 活跃订单数
+     */
+    int countActiveByPartyId(Long userId);
 }

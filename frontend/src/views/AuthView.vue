@@ -144,12 +144,10 @@ async function handleLogin() {
     showFeedback("success", "登录成功，已完成认证，正在进入主页。");
     await router.push("/home");
   } catch (error) {
-    const msg =
-      error instanceof Error
-        ? error.message
-        : "登录失败，请检查后端服务是否已启动。";
-    const code = error.code ? ` [${error.code}]` : "";
-    showFeedback("error", `${msg}${code}`);
+    showFeedback(
+      "error",
+      error instanceof Error ? error.message : "登录失败，请检查后端服务是否已启动。",
+    );
   } finally {
     submitLocked.value = false;
   }

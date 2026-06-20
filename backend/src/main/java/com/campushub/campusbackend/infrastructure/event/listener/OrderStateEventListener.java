@@ -6,6 +6,8 @@ import com.campushub.campusbackend.domain.order.event.OrderCompletedEvent;
 import com.campushub.campusbackend.domain.order.model.Order;
 import com.campushub.campusbackend.domain.order.repository.OrderRepository;
 import com.campushub.campusbackend.domain.review.event.ReviewCreatedEvent;
+import com.campushub.campusbackend.domain.user.enums.UserStatus;
+import com.campushub.campusbackend.domain.user.repository.UserRepository;
 import com.campushub.campusbackend.infrastructure.event.DomainEventPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,11 +25,14 @@ public class OrderStateEventListener {
     private static final Logger logger = LoggerFactory.getLogger(OrderStateEventListener.class);
 
     private final OrderRepository orderRepository;
+    private final UserRepository userRepository;
     private final DomainEventPublisher domainEventPublisher;
 
     public OrderStateEventListener(OrderRepository orderRepository,
+                                   UserRepository userRepository,
                                    DomainEventPublisher domainEventPublisher) {
         this.orderRepository = orderRepository;
+        this.userRepository = userRepository;
         this.domainEventPublisher = domainEventPublisher;
     }
 
@@ -48,6 +53,9 @@ public class OrderStateEventListener {
             orderRepository.save(order);
 
             if (order.getStatus() == OrderStatus.COMPLETED) {
+                checkAndApplyPendingBan(order.getClientId());
+                checkAndApplyPendingBan(order.getProviderId());
+
                 logger.info("订单双方都已完成评价，发布 OrderCompletedEvent: 订单ID={}",
                     order.getOrderId());
                 domainEventPublisher.publish(new OrderCompletedEvent(
@@ -81,5 +89,19 @@ public class OrderStateEventListener {
         } catch (Exception e) {
             logger.error("处理 DisputeCreatedEvent 失败: 纠纷ID={}", event.getDisputeId(), e);
         }
+    }
+
+    private void checkAndApplyPendingBan(Long userId) {
+        userRepository.findById(userId).ifPresent(user -> {
+            if (user.getPendingStatus() == UserStatus.BANNED) {
+                int activeCount = orderRepository.countActiveByPartyId(userId);
+                if (activeCount == 0) {
+                    user.setStatus(UserStatus.BANNED);
+                    user.setPendingStatus(null);
+                    userRepository.save(user);
+                    logger.info("pending BAN 已自动生效: userId={}", userId);
+                }
+            }
+        });
     }
 }

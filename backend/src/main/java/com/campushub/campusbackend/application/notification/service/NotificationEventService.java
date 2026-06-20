@@ -57,4 +57,10 @@ public interface NotificationEventService {
 
     /** 评价过期自动截止 → 通知双方截止结果和信用变化。 */
     void notifyOrderReviewExpired(Long orderId, Long nonReviewerId, Long reviewerId);
+
+    /** 订单对端用户账户受限 → 通知当前用户关注订单进展。 */
+    void notifyOrderCounterpartyRestricted(Long orderId, Long counterpartyId, Long restrictedUserId);
+
+    /** 需求因用户账户受限被自动取消 → 通知需求发布者。 */
+    void notifyDemandAutoCanceled(Long demandId, String demandTitle, Long userId);
 }

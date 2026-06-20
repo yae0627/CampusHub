@@ -29,6 +29,7 @@ export function useContentMapper() {
           : "",
       favorite:
         item.favorited !== undefined ? item.favorited : favoriteIds.has(rawId),
+      status: item.demandStatus || "",
     };
   };
 

@@ -117,23 +117,26 @@ public class CreditUpdateEventListener {
     @EventListener
     public void onDisputeCompleted(DisputeCompletedEvent event) {
         try {
-            logger.info("处理 DisputeCompletedEvent: 纠纷ID={}, 订单ID={}, 投诉人ID={}, 被投诉人ID={}, 裁定结果={}", 
-                event.getDisputeId(), event.getOrderId(), event.getComplainantId(), 
-                event.getRespondentId(), event.getDecision());
-            
-            // 调用应用服务更新信用积分
-            creditUpdateService.updateCreditByDispute(event.getComplainantId(), 
+            logger.info("处理 DisputeCompletedEvent: 纠纷ID={}, 订单ID={}, 投诉人ID={}, 被投诉人ID={}, 裁定结果={}, 免信用影响={}",
+                event.getDisputeId(), event.getOrderId(), event.getComplainantId(),
+                event.getRespondentId(), event.getDecision(), event.isNoCreditImpact());
+
+            if (event.isNoCreditImpact()) {
+                logger.info("纠纷和解/撤回，跳过信用分操作: 纠纷ID={}", event.getDisputeId());
+                return;
+            }
+
+            creditUpdateService.updateCreditByDispute(event.getComplainantId(),
                 event.getRespondentId(),
                 event.getSupportingCount(),
-                event.getOpposingCount(), 
+                event.getOpposingCount(),
                 event.getDecision());
-            
+
             logger.info("纠纷裁定信用更新完成: 纠纷ID={}", event.getDisputeId());
-            
+
         } catch (Exception e) {
-            logger.error("处理 DisputeCompletedEvent 失败: 纠纷ID={}", 
+            logger.error("处理 DisputeCompletedEvent 失败: 纠纷ID={}",
                 event.getDisputeId(), e);
-            // 记录错误但不抛出异常，避免影响纠纷裁定流程
         }
     }
 

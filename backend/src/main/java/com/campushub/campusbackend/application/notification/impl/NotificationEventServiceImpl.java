@@ -191,15 +191,20 @@ public class NotificationEventServiceImpl implements NotificationEventService {
     @Transactional
     public void notifyDisputeCompleted(Long disputeId, Long orderId, Long complainantId,
                                         Long respondentId, String resolution, String decision) {
-        String resultText = decision != null ? decision : "已裁定";
-        String content = "纠纷已被管理员裁定，结果：" + resultText + "，纠纷编号：" + disputeId;
+        String title;
+        String content;
+        if (decision != null) {
+            title = "纠纷裁定结果";
+            content = "纠纷已被管理员裁定，结果：" + decision + "，纠纷编号：" + disputeId;
+        } else {
+            title = "纠纷已结束";
+            content = (resolution != null ? resolution : "纠纷已结束") + "，纠纷编号：" + disputeId;
+        }
 
-        saveNotification(complainantId, MessageType.CONFLICT_NOTIFICATION,
-            "纠纷裁定结果", content, disputeId);
-        saveNotification(respondentId, MessageType.CONFLICT_NOTIFICATION,
-            "纠纷裁定结果", content, disputeId);
+        saveNotification(complainantId, MessageType.CONFLICT_NOTIFICATION, title, content, disputeId);
+        saveNotification(respondentId, MessageType.CONFLICT_NOTIFICATION, title, content, disputeId);
 
-        logger.info("纠纷裁定通知已发送: disputeId={}, decision={}", disputeId, decision);
+        logger.info("纠纷结束通知已发送: disputeId={}, decision={}, resolution={}", disputeId, decision, resolution);
     }
 
     @Override
@@ -304,5 +309,23 @@ public class NotificationEventServiceImpl implements NotificationEventService {
         response.setRelatedId(notification.getRelatedId());
         response.setCreatedDate(notification.getCreatedDate());
         return response;
+    }
+
+    @Override
+    public void notifyOrderCounterpartyRestricted(Long orderId, Long counterpartyId, Long restrictedUserId) {
+        saveNotification(counterpartyId, MessageType.ORDER_NOTIFICATION,
+            "订单关联用户账户受限",
+            "您参与的订单 #" + orderId + " 的对方用户账户状态异常，订单本身不受影响可继续完成。如有疑问请联系管理员。",
+            orderId);
+        logger.info("订单对端受限通知已发送: orderId={}, counterpartyId={}", orderId, counterpartyId);
+    }
+
+    @Override
+    public void notifyDemandAutoCanceled(Long demandId, String demandTitle, Long userId) {
+        String title = "需求已被自动取消";
+        String content = "由于您的账户状态异常，需求「" + (demandTitle != null ? demandTitle : "#" + demandId)
+            + "」已被系统自动取消。如有疑问请联系管理员。";
+        saveNotification(userId, MessageType.SYSTEM_NOTIFICATION, title, content, demandId);
+        logger.info("需求自动取消通知已发送: demandId={}, userId={}", demandId, userId);
     }
 }

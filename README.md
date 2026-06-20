@@ -142,3 +142,44 @@ cd frontend && npm install && npm run dev
 ```
 
 启动后访问：前端 `http://localhost:5173`，后端 `http://localhost:8080`。
+
+## 8. 种子数据 (Seed Data)
+
+激活 `seed` profile 启动时，系统自动写入以下预置数据，便于前后端联调。
+
+### 测试用户
+
+| 学号 | 密码 | 昵称 | 身份 | 信用分 | 等级 | 状态 |
+|---|---|---|---|---|---|---|
+| 202600201 | Pass123! | PremiumUser | PREMIUM | 95 | HIGH | NORMAL |
+| 202600202 | Pass123! | NormalUserA | NORMAL | 80 | MEDIUM | NORMAL |
+| 202600203 | Pass123! | NormalUserB | NORMAL | 75 | MEDIUM | NORMAL |
+| 202600204 | Pass123! | PoorUser | POOR | 45 | LOW | LOCKED |
+| 202600205 | Pass123! | AdminUser | ADMIN | 80 | MEDIUM | NORMAL |
+
+### 预置内容
+
+| 类型 | 数量 | 说明 |
+|---|---|---|
+| 图片 | 6 张 | 不同比例和颜色的占位图 |
+| 资讯 | 15 条 | 覆盖学习资料、校园新闻、活动通知 |
+| 需求 | 9 条 | 覆盖跑腿、失物招领、二手交易，状态均为 `OPEN` |
+| 订单 | 2 条 | 跨用户配对 |
+| 纠纷 | 2 条 | 1 条 OPEN（进行中），1 条 RESOLVED（已和解） |
+
+### 订单与纠纷明细
+
+| 订单 | 需求 | 需求方 | 协助方 | 关联纠纷 |
+|---|---|---|---|---|
+| order1 | 帮忙代取快递 | PremiumUser | NormalUserA | 纠纷2（RESOLVED 已和解） |
+| order2 | 帮忙打扫宿舍卫生 | NormalUserA | NormalUserB | 纠纷1（OPEN 进行中） |
+
+### 前端 Mock 模式
+
+无需后端即可运行前端：
+
+```bash
+cd frontend && VITE_USE_MOCK=true npm run dev
+```
+
+Mock 数据（`frontend/src/tests/handlers/`）覆盖 auth / content / order / credit / review / dispute / message / interaction / admin 模块，包含用户、资讯、需求、订单、纠纷等预设数据。

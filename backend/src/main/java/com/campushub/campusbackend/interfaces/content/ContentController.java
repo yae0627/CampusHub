@@ -67,6 +67,7 @@ public class ContentController {
         @RequestParam(name = "campus", required = false) String campus,
         @RequestParam(name = "tag", required = false) String tag,
         @RequestParam(name = "sortBy", required = false) String sortBy,
+        @RequestParam(name = "demandStatus", required = false) String demandStatus,
         @RequestParam(name = "page", required = false) Integer page,
         @RequestParam(name = "pageSize", required = false) Integer pageSize,
         @RequestHeader(name = "Authorization", required = false) String authorizationHeader
@@ -75,6 +76,7 @@ public class ContentController {
         query.setCampus(campus);
         query.setTag(tag);
         query.setSortBy(sortBy);
+        query.setDemandStatus(demandStatus);
         if (page != null) {
             query.setPage(page);
         }
@@ -114,6 +116,7 @@ public class ContentController {
         @RequestParam(name = "campus", required = false) String campus,
         @RequestParam(name = "tag", required = false) String tag,
         @RequestParam(name = "sortBy", required = false) String sortBy,
+        @RequestParam(name = "demandStatus", required = false) String demandStatus,
         @RequestParam(name = "page", required = false) Integer page,
         @RequestParam(name = "pageSize", required = false) Integer pageSize,
         @RequestHeader(name = "Authorization", required = false) String authorizationHeader
@@ -122,6 +125,7 @@ public class ContentController {
         query.setCampus(campus);
         query.setTag(tag);
         query.setSortBy(sortBy);
+        query.setDemandStatus(demandStatus);
         if (page != null) {
             query.setPage(page);
         }

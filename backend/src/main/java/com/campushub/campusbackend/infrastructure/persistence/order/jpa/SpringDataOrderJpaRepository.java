@@ -85,4 +85,11 @@ public interface SpringDataOrderJpaRepository extends JpaRepository<OrderJpaEnti
     @Query("SELECT o FROM OrderJpaEntity o WHERE o.status = 'PENDING_REVIEW' " +
         "AND o.pendingReviewDate IS NOT NULL AND o.pendingReviewDate < :deadline")
     List<OrderJpaEntity> findExpiredPendingReviews(@Param("deadline") java.time.LocalDateTime deadline);
+
+    /**
+     * 统计用户参与的活跃订单数（IN_PROGRESS 或 PENDING_REVIEW）。
+     */
+    @Query("SELECT COUNT(o) FROM OrderJpaEntity o WHERE (o.clientId = :userId OR o.providerId = :userId) " +
+        "AND o.status IN ('IN_PROGRESS', 'PENDING_REVIEW')")
+    long countActiveByPartyId(@Param("userId") Long userId);
 }

@@ -25,6 +25,12 @@ public class SeedDataSet {
     // === 内容 ===
     /** 种子资讯 ID 列表 */
     public List<Long> informationIds = new ArrayList<>();
+    /** 种子需求 ID 列表 */
+    public List<Long> demandIds = new ArrayList<>();
+    /** 种子订单 ID 列表 */
+    public List<Long> orderIds = new ArrayList<>();
+    /** 种子纠纷 ID 列表 */
+    public List<Long> disputeIds = new ArrayList<>();
     /** 种子图片 ID 列表 */
     public List<Long> imageIds = new ArrayList<>();
 

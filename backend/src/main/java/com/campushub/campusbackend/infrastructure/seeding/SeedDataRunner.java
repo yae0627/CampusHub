@@ -36,6 +36,9 @@ public class SeedDataRunner implements CommandLineRunner {
         SeedDataSet data = seeder.seedUsers();
         seeder.seedImages(data, data.premiumUserId);
         seeder.seedInformation(data);
+        seeder.seedDemands(data);
+        seeder.seedOrders(data);
+        seeder.seedDisputes(data);
 
         log.info("=== 种子数据写入完成 ===");
         log.info("");

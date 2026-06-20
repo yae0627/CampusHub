@@ -19,6 +19,9 @@ const {
   current,
   fetchDirectoryData,
   syncStateToUrl,
+  statusFilter,
+  filterTabs,
+  setStatusFilter,
 } = useDirectory();
 
 const { goToDetail, handleToggleFavorite, handleToggleLike, goToAuthorSpace } =
@@ -122,6 +125,18 @@ async function toggleLike(card) {
             </button>
           </div>
 
+          <div v-if="activeTab === 'demand'" class="status-filter-row">
+            <button
+              v-for="tab in filterTabs"
+              :key="tab.key"
+              :class="['status-tab', { 'status-tab--active': statusFilter === tab.key }]"
+              type="button"
+              @click="setStatusFilter(tab.key)"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+
           <div v-if="current.length === 0" class="state-empty">
             <p>暂时还没有内容</p>
           </div>
@@ -181,5 +196,33 @@ async function toggleLike(card) {
     column-width: 100%;
     column-count: 1;
   }
+}
+
+.status-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.status-tab {
+  border: 1px solid var(--line-default);
+  background: var(--bg-card);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 0.82rem;
+  color: var(--color-heading);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.status-tab:hover {
+  border-color: var(--color-primary);
+}
+
+.status-tab--active {
+  color: var(--text-inverse);
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary);
 }
 </style>
