@@ -1,9 +1,14 @@
 package com.campushub.campusbackend.infrastructure.seeding;
 
+import com.campushub.campusbackend.application.content.dto.request.CreateDemandRequest;
 import com.campushub.campusbackend.application.content.dto.request.CreateInformationRequest;
 import com.campushub.campusbackend.application.content.service.ContentApplicationService;
+import com.campushub.campusbackend.application.dispute.dto.request.CreateDisputeRequest;
+import com.campushub.campusbackend.application.dispute.service.DisputeApplicationService;
 import com.campushub.campusbackend.application.image.dto.request.UploadImageRequest;
 import com.campushub.campusbackend.application.image.service.ImageApplicationService;
+import com.campushub.campusbackend.application.order.dto.request.CreateOrderRequest;
+import com.campushub.campusbackend.application.order.service.OrderApplicationService;
 import com.campushub.campusbackend.application.user.dto.request.RegisterRequest;
 import com.campushub.campusbackend.application.user.dto.response.RegisterResponse;
 import com.campushub.campusbackend.application.user.service.AuthApplicationService;
@@ -22,6 +27,8 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.List;
 
@@ -39,17 +46,23 @@ public class DatabaseSeeder {
     private final AuthApplicationService authService;
     private final ContentApplicationService contentService;
     private final ImageApplicationService imageService;
+    private final OrderApplicationService orderService;
+    private final DisputeApplicationService disputeService;
     private final UserRepository userRepository;
     private final CreditRepository creditRepository;
 
     public DatabaseSeeder(AuthApplicationService authService,
                           ContentApplicationService contentService,
                           ImageApplicationService imageService,
+                          OrderApplicationService orderService,
+                          DisputeApplicationService disputeService,
                           UserRepository userRepository,
                           CreditRepository creditRepository) {
         this.authService = authService;
         this.contentService = contentService;
         this.imageService = imageService;
+        this.orderService = orderService;
+        this.disputeService = disputeService;
         this.userRepository = userRepository;
         this.creditRepository = creditRepository;
     }
@@ -214,6 +227,139 @@ public class DatabaseSeeder {
             Arrays.asList("ACTIVITY_NOTICE"), pickImage(imgs, imgIdx++ % imgs.size()));
 
         log.info("种子资讯写入完成: {} 条", data.informationIds.size());
+    }
+
+    // ==================== 需求种子 ====================
+
+    public void seedDemands(SeedDataSet data) {
+        List<Long> imgs = data.imageIds;
+        int imgIdx = 0;
+
+        // PremiumUser: 2 条（1条有图）
+        seedDemand(data, data.premiumUserId, "帮忙代取快递",
+            "鼓楼校区南园快递点有一个包裹需要代取，送到北园宿舍楼下，尽量在晚上6点前取到。",
+            "GULOU", "鼓楼校区南园快递点",
+            BigDecimal.valueOf(10), LocalDateTime.now().plusDays(7),
+            Arrays.asList("HELP_ERRAND"), false, pickImage(imgs, imgIdx++));
+        seedDemand(data, data.premiumUserId, "寻找微积分笔记",
+            "在图书馆自习区丢失了一本微积分笔记本，封面有名字，请在图书馆管理员处归还或联系我，非常感谢！",
+            "XIANLIN", "仙林校区图书馆",
+            BigDecimal.valueOf(30), LocalDateTime.now().plusDays(14),
+            Arrays.asList("LOST_FOUND"), true, Collections.emptyList());
+
+        // NormalUserA: 3 条（2条有图）
+        seedDemand(data, data.normalUserIdA, "帮忙打扫宿舍卫生",
+            "需要有人帮忙清理宿舍房间，包括地面、窗户和卫生间，约2小时工作量。工具和清洁剂已备好。",
+            "PUKOU", "浦口校区学生公寓3栋",
+            BigDecimal.valueOf(25), LocalDateTime.now().plusDays(5),
+            Arrays.asList("HELP_ERRAND"), false, pickImage(imgs, imgIdx++));
+        seedDemand(data, data.normalUserIdA, "二手自行车出售信息",
+            "求购一辆二手自行车，最好是山地车，预算200以内，车况良好，有意者请联系我。",
+            "GULOU", "鼓楼校区",
+            BigDecimal.valueOf(200), LocalDateTime.now().plusDays(10),
+            Arrays.asList("SECOND_HAND_TRADE"), false, pickImage(imgs, imgIdx++));
+        seedDemand(data, data.normalUserIdA, "代写Python数据分析作业",
+            "Python数据分析课设，需要用pandas和matplotlib分析校园消费数据并生成可视化报告，约500行代码。",
+            "SUZHOU", "苏州校区",
+            BigDecimal.valueOf(50), LocalDateTime.now().plusDays(3),
+            Arrays.asList("HELP_ERRAND"), true, Collections.emptyList());
+
+        // NormalUserB: 2 条（1条有图，图片复用）
+        seedDemand(data, data.normalUserIdB, "图书馆占座帮忙",
+            "需要在图书馆帮我占一个靠窗的安静座位，每天早上8点占好即可，持续一周。",
+            "XIANLIN", "仙林校区图书馆",
+            BigDecimal.valueOf(5), LocalDateTime.now().plusDays(7),
+            Arrays.asList("HELP_ERRAND"), false, pickImage(imgs, imgIdx++ % imgs.size()));
+        seedDemand(data, data.normalUserIdB, "求英语四级复习资料",
+            "需要一套最新的英语四级真题和词汇书，最好是2025版以上，用完后归还。",
+            "PUKOU", "浦口校区",
+            BigDecimal.valueOf(15), LocalDateTime.now().plusDays(14),
+            Arrays.asList("LEARNING_MATERIAL"), true, Collections.emptyList());
+
+        // PoorUser: 1 条（1张图，复用）
+        seedDemand(data, data.poorUserId, "求旧课本一套",
+            "大二计算机专业全套旧课本，包括数据结构、操作系统、计算机网络等，价格好商量。",
+            "GULOU", "鼓楼校区",
+            BigDecimal.valueOf(80), LocalDateTime.now().plusDays(20),
+            Arrays.asList("SECOND_HAND_TRADE"), false, pickImage(imgs, imgIdx++ % imgs.size()));
+
+        // AdminUser: 1 条（1张图，复用）
+        seedDemand(data, data.adminUserId, "宿舍楼下代收快递",
+            "每次帮忙在小粉桥宿舍楼下代收快递并送到二楼房间，长期需求，每次10元。",
+            "XIANLIN", "仙林校区小粉桥宿舍",
+            BigDecimal.valueOf(10), LocalDateTime.now().plusDays(5),
+            Arrays.asList("HELP_ERRAND"), false, pickImage(imgs, imgIdx++ % imgs.size()));
+
+        log.info("种子需求写入完成: {} 条", data.demandIds.size());
+    }
+
+    private void seedDemand(SeedDataSet data, Long authorId, String title, String description,
+                             String campus, String location, BigDecimal reward, LocalDateTime deadline,
+                             List<String> tags, Boolean isNeedAgree, List<Long> imageIds) {
+        CreateDemandRequest req = new CreateDemandRequest();
+        req.setTitle(title);
+        req.setDescription(description);
+        req.setCampus(campus);
+        req.setLocation(location);
+        req.setReward(reward);
+        req.setDeadline(deadline);
+        req.setTags(tags);
+        req.setIsNeedAgree(isNeedAgree != null ? isNeedAgree : Boolean.TRUE);
+        req.setImageIds(imageIds);
+
+        Long contentId = contentService.publishDemand(authorId, req).getContentId();
+        data.demandIds.add(contentId);
+    }
+
+    // ==================== 订单种子 ====================
+
+    public void seedOrders(SeedDataSet data) {
+        // 订单1：NormalUserA 接取 PremiumUser 的"帮忙代取快递"（demandIds[0]，isNeedAgree=false）
+        Long demandId0 = data.demandIds.get(0);
+        Long orderId1 = createOrder(data.normalUserIdA, demandId0);
+        data.orderIds.add(orderId1);
+        log.info("种子订单1: {} (需求方=PremiumUser, 协助方=NormalUserA)", orderId1);
+
+        // 订单2：NormalUserB 接取 NormalUserA 的"帮忙打扫宿舍卫生"（demandIds[2]，isNeedAgree=false）
+        Long demandId2 = data.demandIds.get(2);
+        Long orderId2 = createOrder(data.normalUserIdB, demandId2);
+        data.orderIds.add(orderId2);
+        log.info("种子订单2: {} (需求方=NormalUserA, 协助方=NormalUserB)", orderId2);
+
+        log.info("种子订单写入完成: {} 条", data.orderIds.size());
+    }
+
+    private Long createOrder(Long takerId, Long demandId) {
+        CreateOrderRequest req = new CreateOrderRequest();
+        req.setDemandId(demandId);
+        return orderService.createOrder(takerId, req).getOrderId();
+    }
+
+    // ==================== 纠纷种子 ====================
+
+    public void seedDisputes(SeedDataSet data) {
+        // 纠纷1（进行中 OPEN）：NormalUserA 投诉 NormalUserB（订单2的双方）
+        Long orderId1 = data.orderIds.get(1); // 订单2: NormalUserA vs NormalUserB
+        CreateDisputeRequest req1 = new CreateDisputeRequest();
+        req1.setOrderId(orderId1);
+        req1.setReason("协助方未按时完成打扫任务，且中途失联超过24小时，请求平台介入处理。");
+        req1.setImages(Collections.emptyList());
+        Long disputeId1 = disputeService.createDispute(data.normalUserIdA, req1).getDisputeId();
+        data.disputeIds.add(disputeId1);
+        log.info("种子纠纷1 (OPEN): {} (投诉人=NormalUserA, 被投诉人=NormalUserB)", disputeId1);
+
+        // 纠纷2（已结束 RESOLVED 和解）：PremiumUser 投诉 NormalUserA（订单1的双方），然后和解
+        Long orderId0 = data.orderIds.get(0); // 订单1: PremiumUser vs NormalUserA
+        CreateDisputeRequest req2 = new CreateDisputeRequest();
+        req2.setOrderId(orderId0);
+        req2.setReason("快递取件延误导致包裹被退回，多次沟通无果，请求平台介入处理。");
+        req2.setImages(Collections.emptyList());
+        Long disputeId2 = disputeService.createDispute(data.premiumUserId, req2).getDisputeId();
+        disputeService.reconcileDispute(data.premiumUserId, disputeId2);
+        data.disputeIds.add(disputeId2);
+        log.info("种子纠纷2 (RESOLVED 已和解): {} (投诉人=PremiumUser, 被投诉人=NormalUserA)", disputeId2);
+
+        log.info("种子纠纷写入完成: {} 条", data.disputeIds.size());
     }
 
     private List<Long> pickImage(List<Long> images, int index) {

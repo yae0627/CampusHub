@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, watch } from "vue";
+import { computed, onMounted, watch, ref } from "vue";
 import { useRouter } from "vue-router";
 import PageLayout from "../components/PageLayout.vue";
 import { useDisputeDetail } from "../composables/useDisputeDetail";
@@ -20,9 +20,27 @@ const {
   revokeLoading,
   castVote,
   revokeVote,
+  isComplainant,
+  reconcileLoading,
+  withdrawLoading,
+  reconcileDispute,
+  withdrawDispute,
   feedback,
   clearFeedback,
 } = useDisputeDetail();
+
+const commentSectionRef = ref(null);
+const commentText = ref("");
+
+async function submitComment() {
+  if (!commentText.value.trim()) return;
+  try {
+    await commentSectionRef.value.addComment(commentText.value);
+    commentText.value = "";
+  } catch {
+    // error handled in CommentSection
+  }
+}
 
 const user = getCurrentUser();
 
@@ -39,9 +57,9 @@ watch(
 // 计算票数占比
 const supportRatio = computed(() => {
   if (!dispute.value) return 50;
-  const total = dispute.value.supportingCount + dispute.value.opposingCount;
+  const total = dispute.value.supportCount + dispute.value.opposeCount;
   if (total === 0) return 50;
-  return (dispute.value.supportingCount / total) * 100;
+  return (dispute.value.supportCount / total) * 100;
 });
 
 const statusMap = {
@@ -67,9 +85,9 @@ const goToDemand = (did) => router.push(`/demand/${did}`);
         <div class="summary-meta">
           <span class="status-indicator">{{ statusMap[dispute.status] }}</span>
           <div class="score-display">
-            <span class="score support">{{ dispute.supportingCount }}</span>
+            <span class="score support">{{ dispute.supportCount }}</span>
             <span class="vs">对</span>
-            <span class="score oppose">{{ dispute.opposingCount }}</span>
+            <span class="score oppose">{{ dispute.opposeCount }}</span>
           </div>
         </div>
         <div class="progress-wrapper">
@@ -97,20 +115,20 @@ const goToDemand = (did) => router.push(`/demand/${did}`);
         <div class="parties-comparison">
           <div class="user-block" @click="goToUser(dispute.complainantId)">
             <span class="round-avatar">{{
-              dispute.complainantNickname?.slice(0, 1) || "?"
+              dispute.complainantName?.slice(0, 1) || "?"
             }}</span>
             <div class="name-tag">
-              <span class="nickname">{{ dispute.complainantNickname }}</span>
+              <span class="nickname">{{ dispute.complainantName }}</span>
               <span class="role">投诉方</span>
             </div>
           </div>
           <div class="vs-circle">VS</div>
           <div class="user-block" @click="goToUser(dispute.respondentId)">
             <span class="round-avatar">{{
-              dispute.respondentNickname?.slice(0, 1) || "?"
+              dispute.respondentName?.slice(0, 1) || "?"
             }}</span>
             <div class="name-tag">
-              <span class="nickname">{{ dispute.respondentNickname }}</span>
+              <span class="nickname">{{ dispute.respondentName }}</span>
               <span class="role">被投诉方</span>
             </div>
           </div>
@@ -202,12 +220,58 @@ const goToDemand = (did) => router.push(`/demand/${did}`);
         </template>
       </section>
 
+      <!-- 投诉方操作：和解 / 撤回 -->
+      <section
+        v-if="isComplainant && dispute.status === 'OPEN'"
+        class="action-section glass-card"
+      >
+        <h3 class="section-title">投诉方操作</h3>
+        <div class="complainant-actions">
+          <button
+            class="vote-btn support"
+            :disabled="reconcileLoading"
+            @click="reconcileDispute"
+          >
+            {{ reconcileLoading ? "处理中..." : "和解" }}
+          </button>
+          <button
+            class="secondary-button"
+            :disabled="withdrawLoading"
+            @click="withdrawDispute"
+          >
+            {{ withdrawLoading ? "处理中..." : "撤回纠纷" }}
+          </button>
+        </div>
+      </section>
+
       <hr class="section-divider" />
 
       <!-- 5. 评论区 -->
       <section class="comment-section glass-card">
-        <CommentSection :targetId="dispute.disputeId" targetType="dispute" />
+        <CommentSection
+          ref="commentSectionRef"
+          :targetId="dispute.disputeId"
+          targetType="dispute"
+        />
       </section>
+
+      <!-- 评论输入固定底栏 -->
+      <div class="comment-bar">
+        <div v-if="commentSectionRef?.replyingTo" class="comment-bar__reply-hint">
+          回复 <strong>{{ commentSectionRef.replyingTo.authorName }}</strong>
+          <button class="comment-bar__cancel-reply" @click="commentSectionRef.cancelReply()">取消</button>
+        </div>
+        <div class="comment-bar__row">
+          <input
+            v-model="commentText"
+            class="comment-bar__input"
+            type="text"
+            :placeholder="commentSectionRef?.replyingTo ? '回复内容...' : '写下你的评论'"
+            @keyup.enter="submitComment"
+          />
+          <button class="primary-button" type="button" @click="submitComment">发送</button>
+        </div>
+      </div>
     </div>
   </PageLayout>
 </template>
@@ -230,8 +294,10 @@ const goToDemand = (did) => router.push(`/demand/${did}`);
 }
 
 .view-container {
-  max-width: 800px;
+  max-width: 960px;
   margin: 0 auto;
+  width: 100%;
+  padding: 0 16px 80px;
 }
 
 .back-link {
@@ -529,9 +595,77 @@ const goToDemand = (did) => router.push(`/demand/${did}`);
   color: var(--error-text);
 }
 
+.complainant-actions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+
 .no-permission,
 .voted-msg {
   color: var(--color-text-dim);
   font-weight: 600;
+}
+
+/* 评论底栏 */
+.comment-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: var(--bg-card);
+  border-top: 1px solid var(--line-default);
+  padding: 12px 24px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.comment-bar__reply-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin-bottom: 8px;
+  background: var(--color-primary-soft);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--color-primary-hover);
+}
+
+.comment-bar__cancel-reply {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--error);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.comment-bar__row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.comment-bar__input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  font-size: 0.95rem;
+  color: var(--color-heading);
+  background: var(--color-background-soft);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.comment-bar__input:focus {
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
 }
 </style>

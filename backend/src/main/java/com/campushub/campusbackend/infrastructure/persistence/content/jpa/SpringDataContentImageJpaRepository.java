@@ -22,5 +22,7 @@ public interface SpringDataContentImageJpaRepository extends JpaRepository<Conte
      * @param contentId 内容 ID
      */
     void deleteByContentId(Long contentId);
+
+    List<ContentImageJpaEntity> findByContentIdInOrderByDisplayOrderAsc(List<Long> contentIds);
 }
 

@@ -42,7 +42,9 @@ public class MysqlReportRepository implements ReportRepository {
 
     @Override
     public Optional<Report> findById(Long reportId) {
-        return jpaRepository.findById(reportId).map(this::toDomain);
+        Optional<Report> result = jpaRepository.findById(reportId).map(this::toDomain);
+        result.ifPresent(r -> r.setImages(loadImageIds(r.getReportId())));
+        return result;
     }
 
     @Override
@@ -106,7 +108,6 @@ public class MysqlReportRepository implements ReportRepository {
         report.setHandlerId(entity.getHandlerId());
         report.setCreatedDate(entity.getCreatedDate());
         report.setHandledDate(entity.getHandledDate());
-        report.setImages(loadImageIds(entity.getReportId()));
         return report;
     }
 

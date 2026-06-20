@@ -44,6 +44,10 @@ public class UserJpaEntity {
     @Column(name = "status", nullable = false)
     private UserStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pending_status")
+    private UserStatus pendingStatus;
+
     @Column(name = "registration_date", nullable = false)
     private LocalDateTime registrationDate;
 
@@ -72,6 +76,8 @@ public class UserJpaEntity {
     public void setIdentity(Identity identity) { this.identity = identity; }
     public UserStatus getStatus() { return status; }
     public void setStatus(UserStatus status) { this.status = status; }
+    public UserStatus getPendingStatus() { return pendingStatus; }
+    public void setPendingStatus(UserStatus pendingStatus) { this.pendingStatus = pendingStatus; }
     public LocalDateTime getRegistrationDate() { return registrationDate; }
     public void setRegistrationDate(LocalDateTime registrationDate) { this.registrationDate = registrationDate; }
     public LocalDateTime getLastLoginDate() { return lastLoginDate; }

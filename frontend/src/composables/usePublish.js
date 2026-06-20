@@ -2,9 +2,11 @@ import { ref, watch, computed } from "vue";
 import { useRouter } from "vue-router";
 import { createDemand, createInformation } from "../services/contentApi";
 import { toEnglishCampus } from "../utils/campusConverter";
+import { useDialog } from "./useDialog";
 
 export function usePublish() {
   const router = useRouter();
+  const { toast } = useDialog();
 
   const publishType = ref("demand");
   const title = ref("");
@@ -19,7 +21,6 @@ export function usePublish() {
   const imageIds = ref([]);
   const loading = ref(false);
   const error = ref("");
-  const feedback = ref("");
 
   const demandTags = ["跑腿", "失物招领", "二手交易"];
   const informationTags = ["学习资料", "校园资讯", "活动通知"];
@@ -118,11 +119,11 @@ export function usePublish() {
         await createInformation(basePayload);
       }
 
-      feedback.value = `发布成功！${publishType.value === "demand" ? "需求" : "咨询"}《${title.value.trim()}制胜》`;
+      toast(`「${title.value.trim()}」发布成功！`, "success");
 
       setTimeout(() => {
         router.push("/home");
-      }, 2000);
+      }, 1500);
 
       return true;
     } catch (err) {
@@ -146,7 +147,6 @@ export function usePublish() {
     imageIds,
     loading,
     error,
-    feedback,
     currentTagOptions,
     toggleTag,
     submit,

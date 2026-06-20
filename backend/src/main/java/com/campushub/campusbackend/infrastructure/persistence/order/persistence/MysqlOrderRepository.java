@@ -170,4 +170,19 @@ public class MysqlOrderRepository implements OrderRepository {
     private LocalDateTime defaultDate(LocalDateTime time) {
         return time == null ? LocalDateTime.now() : time;
     }
+
+    @Override
+    public int countActiveByPartyId(Long userId) {
+        return (int) jpaRepository.countActiveByPartyId(userId);
+    }
+
+    @Override
+    public List<Order> findAllByIds(List<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaRepository.findAllById(orderIds).stream()
+            .map(this::toDomain)
+            .toList();
+    }
 }

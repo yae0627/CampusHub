@@ -13,8 +13,12 @@ public class DisputeListItemResponse {
     private String status;
     private int supportCount;
     private int opposeCount;
+    private Long complainantId;
     private String complainantName;
+    private Long respondentId;
     private String respondentName;
+    private Long demandId;
+    private String demandTitle;
     private String decision;
     private String adjudicateReason;
     private LocalDateTime createdDate;
@@ -82,6 +86,38 @@ public class DisputeListItemResponse {
 
     public void setRespondentName(String respondentName) {
         this.respondentName = respondentName;
+    }
+
+    public Long getComplainantId() {
+        return complainantId;
+    }
+
+    public void setComplainantId(Long complainantId) {
+        this.complainantId = complainantId;
+    }
+
+    public Long getRespondentId() {
+        return respondentId;
+    }
+
+    public void setRespondentId(Long respondentId) {
+        this.respondentId = respondentId;
+    }
+
+    public Long getDemandId() {
+        return demandId;
+    }
+
+    public void setDemandId(Long demandId) {
+        this.demandId = demandId;
+    }
+
+    public String getDemandTitle() {
+        return demandTitle;
+    }
+
+    public void setDemandTitle(String demandTitle) {
+        this.demandTitle = demandTitle;
     }
 
     public String getDecision() {

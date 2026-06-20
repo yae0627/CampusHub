@@ -11,6 +11,7 @@ import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.user.enums.Identity;
 import com.campushub.campusbackend.domain.user.enums.UserStatus;
+import com.campushub.campusbackend.domain.order.repository.OrderRepository;
 import com.campushub.campusbackend.domain.user.event.AdminPunishUserEvent;
 import com.campushub.campusbackend.domain.user.event.AdminUnbanUserEvent;
 import com.campushub.campusbackend.domain.user.model.User;
@@ -18,6 +19,8 @@ import com.campushub.campusbackend.domain.user.repository.UserRepository;
 import com.campushub.campusbackend.infrastructure.event.DomainEventPublisher;
 import java.util.List;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,12 +28,17 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class UserAdminApplicationServiceImpl implements UserAdminApplicationService {
+    private static final Logger log = LoggerFactory.getLogger(UserAdminApplicationServiceImpl.class);
+
     private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
     private final DomainEventPublisher eventPublisher;
 
     public UserAdminApplicationServiceImpl(UserRepository userRepository,
+                                           OrderRepository orderRepository,
                                            DomainEventPublisher eventPublisher) {
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository cannot be null");
+        this.orderRepository = Objects.requireNonNull(orderRepository, "orderRepository cannot be null");
         this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher cannot be null");
     }
 
@@ -78,16 +86,35 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
 
         User targetUser = requireUser(userId);
         UserStatus oldStatus = targetUser.getStatus();
-        targetUser.changeStatus(request.getStatus());
+        UserStatus requestedStatus = request.getStatus();
+        UserStatus effectiveStatus = requestedStatus;
+
+        // BAN 降级：有活跃订单 → LOCKED + pendingStatus=BANNED
+        if (requestedStatus == UserStatus.BANNED) {
+            int activeOrders = orderRepository.countActiveByPartyId(userId);
+            if (activeOrders > 0) {
+                effectiveStatus = UserStatus.LOCKED;
+                targetUser.setPendingStatus(UserStatus.BANNED);
+                log.info("管理员请求 BAN 但用户有 {} 条活跃订单，降级为 LOCKED+pendingBAN: userId={}", activeOrders, userId);
+            } else {
+                targetUser.setPendingStatus(null);
+            }
+        } else {
+            targetUser.setPendingStatus(null);
+        }
+
+        targetUser.changeStatus(effectiveStatus);
         userRepository.save(targetUser);
 
-        // 管理员解除封禁/限制 → 信用分重置为 70
-        if (isUnbanOrUnrestrict(oldStatus, request.getStatus())) {
+        // 管理员解除封禁/限制 → 信用分重置为 70，清空 pendingStatus
+        if (isUnbanOrUnrestrict(oldStatus, effectiveStatus)) {
+            targetUser.setPendingStatus(null);
+            userRepository.save(targetUser);
             eventPublisher.publish(new AdminUnbanUserEvent(userId, adminId));
         }
 
-        // 管理员封禁/限制 → 信用分重置为 30
-        if (isPunish(oldStatus, request.getStatus())) {
+        // 管理员封禁/限制 → 触发清理（取消需求 + 通知对端）
+        if (isPunish(oldStatus, effectiveStatus)) {
             eventPublisher.publish(new AdminPunishUserEvent(userId, adminId));
         }
 
@@ -142,6 +169,7 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
         response.setEmail(user.getEmail());
         response.setIdentity(user.getIdentity());
         response.setStatus(user.getStatus());
+        response.setPendingStatus(user.getPendingStatus());
         response.setRegistrationDate(user.getRegistrationDate());
         response.setLastLoginDate(user.getLastLoginDate());
         response.setUpdatedDate(user.getUpdatedDate());
@@ -158,6 +186,7 @@ public class UserAdminApplicationServiceImpl implements UserAdminApplicationServ
         response.setAvatarUrl(user.getAvatarUrl());
         response.setIdentity(user.getIdentity());
         response.setStatus(user.getStatus());
+        response.setPendingStatus(user.getPendingStatus());
         response.setRegistrationDate(user.getRegistrationDate());
         response.setLastLoginDate(user.getLastLoginDate());
         response.setUpdatedDate(user.getUpdatedDate());

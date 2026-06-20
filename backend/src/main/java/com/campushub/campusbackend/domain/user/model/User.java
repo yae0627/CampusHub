@@ -25,6 +25,7 @@ public class User {
     private LocalDateTime updatedDate;
     private Identity identity;
     private UserStatus status;
+    private UserStatus pendingStatus;
 
     /**
      * 创建默认用户实例。
@@ -277,6 +278,14 @@ public class User {
     public void setStatus(UserStatus status) {
         this.status = Objects.requireNonNull(status, "status cannot be null");
         touchUpdatedDate();
+    }
+
+    public UserStatus getPendingStatus() {
+        return pendingStatus;
+    }
+
+    public void setPendingStatus(UserStatus pendingStatus) {
+        this.pendingStatus = pendingStatus;
     }
 
     private void touchUpdatedDate() {

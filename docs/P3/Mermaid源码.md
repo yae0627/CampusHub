@@ -515,11 +515,15 @@ stateDiagram-v2
     IN_PROGRESS --> IN_DISPUTE : 进入纠纷<br/>(markDisputed)
 
     PENDING_REVIEW --> COMPLETED : 双方互评<br/>(confirmReview ×2)
+    PENDING_REVIEW --> IN_DISPUTE : 进入纠纷<br/>(markDisputed)
 
-    IN_DISPUTE --> IN_PROGRESS : 纠纷解决<br/>(管理员裁定后恢复)
+    COMPLETED --> [*] : 正常结束
+    COMPLETED --> IN_DISPUTE : 进入纠纷<br/>(markDisputed)
 
-    COMPLETED --> [*]
-    CANCELED --> [*]
+    CANCELED --> [*] : 正常结束
+    CANCELED --> IN_DISPUTE : 进入纠纷<br/>(markDisputed)
+
+    IN_DISPUTE --> [*] : 纠纷结束<br/>(管理员裁定)
 
     note right of IN_PROGRESS
         初始状态

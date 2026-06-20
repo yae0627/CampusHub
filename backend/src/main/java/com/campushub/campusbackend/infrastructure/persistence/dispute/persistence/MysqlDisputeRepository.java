@@ -35,14 +35,18 @@ public class MysqlDisputeRepository implements DisputeRepository {
 
     @Override
     public Optional<Dispute> findById(Long disputeId) {
-        return jpaRepository.findById(disputeId)
+        Optional<Dispute> result = jpaRepository.findById(disputeId)
             .map(this::toDomain);
+        result.ifPresent(d -> d.setImages(loadImageIds(d.getDisputeId())));
+        return result;
     }
 
     @Override
     public Optional<Dispute> findByOrderId(Long orderId) {
-        return jpaRepository.findByOrderId(orderId)
+        Optional<Dispute> result = jpaRepository.findByOrderId(orderId)
             .map(this::toDomain);
+        result.ifPresent(d -> d.setImages(loadImageIds(d.getDisputeId())));
+        return result;
     }
 
     @Override
@@ -106,7 +110,6 @@ public class MysqlDisputeRepository implements DisputeRepository {
         dispute.setVersion(entity.getVersion());
         dispute.setCreatedDate(entity.getCreatedDate());
         dispute.setResolvedDate(entity.getResolvedDate());
-        dispute.setImages(loadImageIds(entity.getDisputeId()));
         return dispute;
     }
 

@@ -16,6 +16,7 @@ public class AdminUserDetailResponse {
     private String avatarUrl;
     private Identity identity;
     private UserStatus status;
+    private UserStatus pendingStatus;
     private LocalDateTime registrationDate;
     private LocalDateTime lastLoginDate;
     private LocalDateTime updatedDate;
@@ -82,6 +83,14 @@ public class AdminUserDetailResponse {
 
     public void setStatus(UserStatus status) {
         this.status = status;
+    }
+
+    public UserStatus getPendingStatus() {
+        return pendingStatus;
+    }
+
+    public void setPendingStatus(UserStatus pendingStatus) {
+        this.pendingStatus = pendingStatus;
     }
 
     public LocalDateTime getRegistrationDate() {

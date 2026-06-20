@@ -40,11 +40,10 @@ export function useDisputeDetail() {
       const response = await disputeApi.getDisputeDetail(disputeId);
       dispute.value = response?.data || response;
 
-      // 更新投票状态
-      if (dispute.value.hasVoted) {
+      // 更新投票状态（myVote 为 "SUPPORT" / "OPPOSE" / null）
+      if (dispute.value.myVote) {
         hasVoted.value = true;
-        userVoteChoice.value =
-          dispute.value.userVoteType === "agreement" ? "SUPPORT" : "OPPOSE";
+        userVoteChoice.value = dispute.value.myVote;
       } else {
         hasVoted.value = false;
         userVoteChoice.value = null;
@@ -100,6 +99,47 @@ export function useDisputeDetail() {
     }
   };
 
+  const reconcileLoading = ref(false);
+  const withdrawLoading = ref(false);
+
+  const reconcileDispute = async () => {
+    if (reconcileLoading.value) return;
+    reconcileLoading.value = true;
+    clearFeedback();
+    try {
+      await disputeApi.reconcileDispute(disputeId);
+      showFeedback("success", "纠纷已和解");
+      const updated = await disputeApi.getDisputeDetail(disputeId);
+      dispute.value = updated?.data || updated;
+    } catch (err) {
+      showFeedback("error", err.message || "和解失败");
+    } finally {
+      reconcileLoading.value = false;
+    }
+  };
+
+  const withdrawDispute = async () => {
+    if (withdrawLoading.value) return;
+    withdrawLoading.value = true;
+    clearFeedback();
+    try {
+      await disputeApi.withdrawDispute(disputeId);
+      showFeedback("success", "纠纷已撤回");
+      const updated = await disputeApi.getDisputeDetail(disputeId);
+      dispute.value = updated?.data || updated;
+    } catch (err) {
+      showFeedback("error", err.message || "撤回失败");
+    } finally {
+      withdrawLoading.value = false;
+    }
+  };
+
+  // 是否投诉方
+  const isComplainant = computed(() => {
+    if (!user || !dispute.value) return false;
+    return user.userId === dispute.value.complainantId;
+  });
+
   // 权限计算
   const canVote = computed(() => {
     if (!user || !dispute.value || !userCredit.value) return false;
@@ -142,6 +182,11 @@ export function useDisputeDetail() {
     revokeLoading,
     castVote,
     revokeVote,
+    isComplainant,
+    reconcileLoading,
+    withdrawLoading,
+    reconcileDispute,
+    withdrawDispute,
     feedback,
     showFeedback,
     clearFeedback,

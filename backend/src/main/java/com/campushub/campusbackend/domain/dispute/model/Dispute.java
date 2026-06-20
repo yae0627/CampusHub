@@ -111,6 +111,34 @@ public class Dispute {
     }
 
     /**
+     * 投诉方发起和解，直接结束纠纷（跳过管理员审查），不对信用分进行操作。
+     *
+     * @throws IllegalStateException 如果纠纷不在投票阶段
+     */
+    public void reconcile() {
+        if (this.status != DisputeStatus.OPEN) {
+            throw new IllegalStateException("只有投票中(OPEN)的纠纷才能和解，当前状态：" + this.status);
+        }
+        this.status = DisputeStatus.RESOLVED;
+        this.resolution = "双方已达成和解";
+        this.resolvedDate = LocalDateTime.now();
+    }
+
+    /**
+     * 投诉方撤回纠纷，直接关闭纠纷。
+     *
+     * @throws IllegalStateException 如果纠纷不在投票阶段
+     */
+    public void withdraw() {
+        if (this.status != DisputeStatus.OPEN) {
+            throw new IllegalStateException("只有投票中(OPEN)的纠纷才能撤回，当前状态：" + this.status);
+        }
+        this.status = DisputeStatus.REJECTED;
+        this.resolution = "投诉方已撤回纠纷";
+        this.resolvedDate = LocalDateTime.now();
+    }
+
+    /**
      * 管理员解决纠纷。
      *
      * @param resolution 裁定结论

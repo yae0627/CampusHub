@@ -10,6 +10,8 @@ public class DisputeDetailResponse {
 
     private Long disputeId;
     private Long orderId;
+    private Long demandId;
+    private String demandTitle;
     private String reason;
     private List<Long> images;
     private String status;
@@ -40,6 +42,22 @@ public class DisputeDetailResponse {
 
     public void setOrderId(Long orderId) {
         this.orderId = orderId;
+    }
+
+    public Long getDemandId() {
+        return demandId;
+    }
+
+    public void setDemandId(Long demandId) {
+        this.demandId = demandId;
+    }
+
+    public String getDemandTitle() {
+        return demandTitle;
+    }
+
+    public void setDemandTitle(String demandTitle) {
+        this.demandTitle = demandTitle;
     }
 
     public String getReason() {

@@ -21,6 +21,7 @@ import PageHeader from "../components/PageHeader.vue";
 import BackToTop from "../components/BackToTop.vue";
 import { useContentMapper } from "../composables/useContentMapper";
 import { useContentActions } from "../composables/useContentActions";
+import { useDemandFilter } from "../composables/useDemandFilter";
 import { useAuth } from "../composables/useAuth";
 import {
   getUserProfile,
@@ -60,9 +61,11 @@ const demandList = ref([]);
 const infoList = ref([]);
 const favoriteList = ref([]);
 
+const { statusFilter, filterTabs, sortedDemands, setStatusFilter } = useDemandFilter(demandList);
+
 // ===== 计算属性 =====
 const currentList = computed(() => {
-  if (activeTab.value === "demand") return demandList.value;
+  if (activeTab.value === "demand") return sortedDemands.value;
   if (activeTab.value === "info") return infoList.value;
   return favoriteList.value;
 });
@@ -286,6 +289,18 @@ watch(userId, () => {
             </button>
           </div>
 
+          <div v-if="activeTab === 'demand'" class="status-filter-row">
+            <button
+              v-for="tab in filterTabs"
+              :key="tab.key"
+              :class="['status-tab', { 'status-tab--active': statusFilter === tab.key }]"
+              type="button"
+              @click="setStatusFilter(tab.key)"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+
           <div v-if="currentList.length > 0" class="card-grid">
             <template v-for="card in currentList" :key="card.id">
               <OrderCard
@@ -429,5 +444,33 @@ watch(userId, () => {
     column-width: 100%;
     column-count: 1;
   }
+}
+
+.status-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.status-tab {
+  border: 1px solid var(--line-default);
+  background: var(--bg-card);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 0.82rem;
+  color: var(--color-heading);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.status-tab:hover {
+  border-color: var(--color-primary);
+}
+
+.status-tab--active {
+  color: var(--text-inverse);
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary);
 }
 </style>

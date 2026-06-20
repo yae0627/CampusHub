@@ -18,7 +18,7 @@ const statusMap = {
 };
 
 const goToUser = (userId) => {
-  router.push(`/user/${userId}`);
+  router.push(`/personal-space/${userId}`);
 };
 
 const goToDemand = (demandId) => {
@@ -43,32 +43,32 @@ const goToDemand = (demandId) => {
           class="bar-fill support"
           :style="{
             width:
-              (dispute.supportingCount /
-                (dispute.supportingCount + dispute.opposingCount || 1)) *
+              (dispute.supportCount /
+                (dispute.supportCount + dispute.opposeCount || 1)) *
                 100 +
               '%',
           }"
         ></div>
       </div>
       <div class="vote-labels">
-        <span>支持投诉人: {{ dispute.supportingCount }}</span>
-        <span>支持被投诉人: {{ dispute.opposingCount }}</span>
+        <span>支持投诉人: {{ dispute.supportCount }}</span>
+        <span>支持被投诉人: {{ dispute.opposeCount }}</span>
       </div>
     </div>
 
     <div class="party-info">
       <div class="user-info" @click.stop="goToUser(dispute.complainantId)">
         <span class="avatar">{{
-          dispute.complainantNickname?.slice(0, 1) || "?"
+          dispute.complainantName?.slice(0, 1) || "?"
         }}</span>
-        <span>{{ dispute.complainantNickname }} (投诉人)</span>
+        <span>{{ dispute.complainantName }} (投诉人)</span>
       </div>
       <div class="divider-small">VS</div>
       <div class="user-info" @click.stop="goToUser(dispute.respondentId)">
         <span class="avatar">{{
-          dispute.respondentNickname?.slice(0, 1) || "?"
+          dispute.respondentName?.slice(0, 1) || "?"
         }}</span>
-        <span>{{ dispute.respondentNickname }} (被投诉人)</span>
+        <span>{{ dispute.respondentName }} (被投诉人)</span>
       </div>
     </div>
   </div>

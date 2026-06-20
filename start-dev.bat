@@ -253,6 +253,15 @@ if exist "%BACKEND%\localstorage" (
     rd /s /q "%BACKEND%\localstorage" 2>nul
 )
 
+:: Reset database
+echo Resetting database...
+mysql -u root -p%MYSQL_PASS% < "%INIT_SQL%" 2>nul
+if errorlevel 1 (
+    echo   WARNING: Database reset failed.
+) else (
+    echo   Database reset successfully.
+)
+
 echo All services stopped.
 echo.
 echo Press any key to close this window...

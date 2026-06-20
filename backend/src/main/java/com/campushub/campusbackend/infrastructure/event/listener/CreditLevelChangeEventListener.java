@@ -4,8 +4,10 @@ import com.campushub.campusbackend.domain.credit.enums.CreditLevel;
 import com.campushub.campusbackend.domain.credit.event.CreditLevelChangeEvent;
 import com.campushub.campusbackend.domain.user.enums.Identity;
 import com.campushub.campusbackend.domain.user.enums.UserStatus;
+import com.campushub.campusbackend.domain.user.event.AdminPunishUserEvent;
 import com.campushub.campusbackend.domain.user.model.User;
 import com.campushub.campusbackend.domain.user.repository.UserRepository;
+import com.campushub.campusbackend.infrastructure.event.DomainEventPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -27,9 +29,12 @@ public class CreditLevelChangeEventListener {
     private static final Logger logger = LoggerFactory.getLogger(CreditLevelChangeEventListener.class);
 
     private final UserRepository userRepository;
+    private final DomainEventPublisher eventPublisher;
 
-    public CreditLevelChangeEventListener(UserRepository userRepository) {
+    public CreditLevelChangeEventListener(UserRepository userRepository,
+                                           DomainEventPublisher eventPublisher) {
         this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -69,6 +74,10 @@ public class CreditLevelChangeEventListener {
             //用户进入POOR身份，用户进入LOCKED状态，反之则解除LOCKED状态
             if (expectedIdentity == Identity.POOR && oldIdentity != Identity.POOR) {
                 user.changeStatus(UserStatus.LOCKED);
+                userRepository.save(user);
+                eventPublisher.publish(new AdminPunishUserEvent(user.getUserId(), null));
+                logger.info("信用降级触发用户锁定，已发布处罚事件: userId={}", user.getUserId());
+                return;
             } else if(expectedIdentity != Identity.POOR && oldIdentity == Identity.POOR) {
                 user.changeStatus(UserStatus.NORMAL);
             }
