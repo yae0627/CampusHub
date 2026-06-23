@@ -276,12 +276,7 @@ public class DatabaseSeeder {
             BigDecimal.valueOf(15), LocalDateTime.now().plusDays(14),
             Arrays.asList("LEARNING_MATERIAL"), true, Collections.emptyList());
 
-        // PoorUser: 1 条（1张图，复用）
-        seedDemand(data, data.poorUserId, "求旧课本一套",
-            "大二计算机专业全套旧课本，包括数据结构、操作系统、计算机网络等，价格好商量。",
-            "GULOU", "鼓楼校区",
-            BigDecimal.valueOf(80), LocalDateTime.now().plusDays(20),
-            Arrays.asList("SECOND_HAND_TRADE"), false, pickImage(imgs, imgIdx++ % imgs.size()));
+        // PoorUser: 信用分低导致账户 LOCKED，无法发布需求，跳过
 
         // AdminUser: 1 条（1张图，复用）
         seedDemand(data, data.adminUserId, "宿舍楼下代收快递",

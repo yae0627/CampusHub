@@ -13,9 +13,7 @@ import com.campushub.campusbackend.application.review.dto.response.CreateReviewR
 import com.campushub.campusbackend.application.review.dto.response.ReviewItemResponse;
 import com.campushub.campusbackend.application.review.impl.ReviewApplicationServiceImpl;
 import com.campushub.campusbackend.application.user.dto.request.LoginRequest;
-import com.campushub.campusbackend.application.user.dto.request.RegisterRequest;
 import com.campushub.campusbackend.application.user.dto.response.LoginResponse;
-import com.campushub.campusbackend.application.user.dto.response.RegisterResponse;
 import com.campushub.campusbackend.common.exception.BusinessException;
 import com.campushub.campusbackend.common.exception.ErrorCode;
 import com.campushub.campusbackend.domain.communication.enums.MessageType;

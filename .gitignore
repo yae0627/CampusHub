@@ -87,4 +87,5 @@ frontend-dev.log
 # Keep placeholder files for empty directories
 !**/.gitkeep
 
-����/
+# Local storage (uploaded files during development)
+backend/localstorage/
