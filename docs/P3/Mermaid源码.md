@@ -823,12 +823,12 @@ graph TB
 
     Interfaces --> Application
     Application --> Domain
-    Application --> Infrastructure : 依赖倒置<br/>(通过接口)
-    Domain --> Infrastructure : 依赖倒置<br/>(通过接口)
-    Infrastructure --> Domain : 实现接口
+    Application -->|依赖倒置<br/>（通过接口）| Infrastructure
+    Domain -->|依赖倒置<br/>（通过接口）| Infrastructure
+    Infrastructure -->|实现接口| Domain
 
-    AuthAppSvc -.-> AuthService : 使用
-    CreditUpdateAppSvc -.-> CreditDeductionStrategy : 策略模式
+    AuthAppSvc -.->|使用| AuthService
+    CreditUpdateAppSvc -.->|策略模式| CreditDeductionStrategy
 ```
 
 ### 设计模式标注
