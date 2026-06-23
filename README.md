@@ -28,13 +28,22 @@
 
 ## 4. Git 仓库与分支策略
 
-关联远程仓库（GitHub/GitLab/Gitee 任一）：
+### 源码仓库
 
-```powershell
-git remote add origin <your-repo-url>
-git push -u origin main
-git push -u origin dev
+| 平台 | 地址 | 说明 |
+|------|------|------|
+| GitHub | [github.com/yae-miko-0627/CampusHub](https://github.com/yae-miko-0627/CampusHub) | 主仓库（完整源码 + 文档 + CI） |
+| NJU GitLab | [git.nju.edu.cn/ai/sec-ii-2026](https://git.nju.edu.cn/ai/sec-ii-2026) | 课程提交（源码，`main` 分支；文档，`docs` 分支） |
+
+```bash
+# 克隆主仓库
+git clone https://github.com/yae-miko-0627/CampusHub.git
+
+# 克隆 NJU 课程仓库
+git clone https://git.nju.edu.cn/ai/sec-ii-2026.git
 ```
+
+### 分支策略
 
 - 默认分支：`main`
 - 集成分支：`dev`

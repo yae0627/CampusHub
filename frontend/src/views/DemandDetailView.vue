@@ -270,25 +270,28 @@ onMounted(() => {
       <section v-else class="glass-card">
         <div class="detail-header">
           <div class="header-content">
-            <h1
-              :class="['design-title', { 'title-link': associatedOrderId }]"
-              @click="associatedOrderId && openOrder()"
-              :title="associatedOrderId ? '点击跳转至订单详情' : ''"
-            >
-              {{ demandDetail.title }}
-            </h1>
-            <span
-              v-if="demandDetail.demandStatus"
-              :class="['demand-status-badge', `demand-status--${demandDetail.demandStatus.toLowerCase()}`]"
-            >
-              {{ toChineseDemandStatus(demandDetail.demandStatus) }}
-            </span>
-            <div class="meta-tags">
+            <div class="title-row">
+              <h1
+                :class="['design-title', { 'title-link': associatedOrderId }]"
+                @click="associatedOrderId && openOrder()"
+                :title="associatedOrderId ? '点击跳转至订单详情' : ''"
+              >
+                {{ demandDetail.title }}
+              </h1>
               <span
-                v-if="demandDetail.tags && demandDetail.tags.length > 0"
+                v-if="demandDetail.demandStatus"
+                :class="['demand-status-badge', `demand-status--${demandDetail.demandStatus.toLowerCase()}`]"
+              >
+                {{ toChineseDemandStatus(demandDetail.demandStatus) }}
+              </span>
+            </div>
+            <div v-if="demandDetail.tags && demandDetail.tags.length > 0" class="meta-tags">
+              <span
+                v-for="tag in demandDetail.tags"
+                :key="tag"
                 class="tag"
               >
-                {{ demandDetail.tags[0] }}
+                {{ tag }}
               </span>
             </div>
           </div>
@@ -817,8 +820,16 @@ onMounted(() => {
 }
 
 .header-content {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .design-title {
@@ -843,6 +854,7 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding-top: 2px;
 }
 
 /* 举报框 */
@@ -1480,12 +1492,12 @@ onMounted(() => {
 
 .demand-status-badge {
   display: inline-block;
-  padding: 3px 12px;
+  padding: 0.5em 0.75em;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.3;
   font-weight: 700;
-  margin-left: 12px;
-  vertical-align: middle;
+  flex-shrink: 0;
 }
 
 .demand-status--open {
