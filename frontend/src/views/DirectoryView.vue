@@ -101,40 +101,42 @@ async function toggleLike(card) {
 
         <!-- 内容区域 -->
         <template v-else>
-          <div class="chip-row tab-row">
-            <button
-              :class="['chip', { 'chip--active': activeTab === 'demand' }]"
-              type="button"
-              @click="switchTab('demand')"
-            >
-              我的需求
-            </button>
-            <button
-              :class="['chip', { 'chip--active': activeTab === 'info' }]"
-              type="button"
-              @click="switchTab('info')"
-            >
-              我的咨询
-            </button>
-            <button
-              :class="['chip', { 'chip--active': activeTab === 'order' }]"
-              type="button"
-              @click="switchTab('order')"
-            >
-              我的订单
-            </button>
-          </div>
+          <div class="filter-bar">
+            <div class="chip-row tab-row">
+              <button
+                :class="['chip', { 'chip--active': activeTab === 'demand' }]"
+                type="button"
+                @click="switchTab('demand')"
+              >
+                我的需求
+              </button>
+              <button
+                :class="['chip', { 'chip--active': activeTab === 'info' }]"
+                type="button"
+                @click="switchTab('info')"
+              >
+                我的咨询
+              </button>
+              <button
+                :class="['chip', { 'chip--active': activeTab === 'order' }]"
+                type="button"
+                @click="switchTab('order')"
+              >
+                我的订单
+              </button>
+            </div>
 
-          <div v-if="activeTab === 'demand'" class="status-filter-row">
-            <button
-              v-for="tab in filterTabs"
-              :key="tab.key"
-              :class="['status-tab', { 'status-tab--active': statusFilter === tab.key }]"
-              type="button"
-              @click="setStatusFilter(tab.key)"
-            >
-              {{ tab.label }}
-            </button>
+            <div v-if="activeTab === 'demand'" class="status-filter-row">
+              <button
+                v-for="tab in filterTabs"
+                :key="tab.key"
+                :class="['status-tab', { 'status-tab--active': statusFilter === tab.key }]"
+                type="button"
+                @click="setStatusFilter(tab.key)"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
           </div>
 
           <div v-if="current.length === 0" class="state-empty">
@@ -180,8 +182,19 @@ async function toggleLike(card) {
   gap: 12px;
 }
 
-.tab-row {
+.filter-bar {
   margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tab-row {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-top: 0;
 }
 
 .card-grid {
@@ -202,7 +215,7 @@ async function toggleLike(card) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  align-items: center;
 }
 
 .status-tab {

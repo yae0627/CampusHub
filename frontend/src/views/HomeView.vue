@@ -395,39 +395,41 @@ onUnmounted(() => {
         </div>
       </transition>
 
-      <div v-if="activeTab === 'help'" class="status-filter-row">
-        <button
-          v-for="tab in filterTabs"
-          :key="tab.key"
-          :class="['status-tab', { 'status-tab--active': statusFilter === tab.key }]"
-          type="button"
-          @click="setStatusFilter(tab.key)"
-        >
-          {{ tab.label }}
-        </button>
-      </div>
+      <div class="filter-bar">
+        <div class="tab-row">
+          <button
+            :class="[
+              'tab-button',
+              { 'tab-button--active': activeTab === 'help' },
+            ]"
+            type="button"
+            @click="switchTab('help')"
+          >
+            校园互助
+          </button>
+          <button
+            :class="[
+              'tab-button',
+              { 'tab-button--active': activeTab === 'info' },
+            ]"
+            type="button"
+            @click="switchTab('info')"
+          >
+            校园咨询
+          </button>
+        </div>
 
-      <div class="tab-row">
-        <button
-          :class="[
-            'tab-button',
-            { 'tab-button--active': activeTab === 'help' },
-          ]"
-          type="button"
-          @click="switchTab('help')"
-        >
-          校园互助
-        </button>
-        <button
-          :class="[
-            'tab-button',
-            { 'tab-button--active': activeTab === 'info' },
-          ]"
-          type="button"
-          @click="switchTab('info')"
-        >
-          校园咨询
-        </button>
+        <div v-if="activeTab === 'help'" class="status-filter-row">
+          <button
+            v-for="tab in filterTabs"
+            :key="tab.key"
+            :class="['status-tab', { 'status-tab--active': statusFilter === tab.key }]"
+            type="button"
+            @click="setStatusFilter(tab.key)"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
       </div>
 
       <div v-if="filteredCards.length > 0" class="card-grid">
@@ -745,7 +747,7 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  align-items: center;
 }
 
 .status-tab {
@@ -769,12 +771,20 @@ onUnmounted(() => {
   background: var(--color-primary);
 }
 
-.tab-row {
+.filter-bar {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
   border-bottom: 1px solid var(--line-default);
   padding-bottom: 12px;
   margin-bottom: 16px;
+  gap: 12px;
+}
+
+.tab-row {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .tab-button {
