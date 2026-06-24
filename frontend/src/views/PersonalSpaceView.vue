@@ -12,17 +12,19 @@
 -->
 
 <script setup>
-import { onMounted, ref, computed, watch } from "vue";
+import { onMounted, ref, computed, watch, reactive } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import PageLayout from "../components/PageLayout.vue";
 import ContentCard from "../components/ContentCard.vue";
 import OrderCard from "../components/OrderCard.vue";
 import PageHeader from "../components/PageHeader.vue";
 import BackToTop from "../components/BackToTop.vue";
+import AvatarSelector from "../components/AvatarSelector.vue";
 import { useContentMapper } from "../composables/useContentMapper";
 import { useContentActions } from "../composables/useContentActions";
 import { useDemandFilter } from "../composables/useDemandFilter";
 import { useAuth } from "../composables/useAuth";
+import { useProfile } from "../composables/useProfile";
 import {
   getUserProfile,
   getUserDemands,
@@ -37,6 +39,22 @@ const { mapDemandToCard, mapInformationToCard } = useContentMapper();
 const { goToDetail, handleToggleFavorite, handleToggleLike, goToAuthorSpace } =
   useContentActions();
 const { isLoggedIn, userProfile: currentUserProfile } = useAuth();
+const {
+  submitLocked,
+  feedback,
+  showFeedback,
+  clearFeedback,
+  updateProfile: updateProfileAction,
+} = useProfile();
+
+const campusOptions = ["鼓楼校区", "仙林校区", "浦口校区", "苏州校区"];
+const editProfileVisible = ref(false);
+const campusMenuOpen = ref(false);
+const profileDraft = reactive({
+  nickname: "",
+  campus: "",
+  email: "",
+});
 
 // ===== 页面数据状态 =====
 const userId = computed(() => route.params.userId || "current");
@@ -165,8 +183,52 @@ async function toggleLike(card) {
   await handleToggleLike(card);
 }
 
-function editProfile() {
-  router.push("/profile/edit");
+function openProfileEditor() {
+  profileDraft.nickname = profile.value.nickname;
+  profileDraft.campus = profile.value.campus || campusOptions[0];
+  profileDraft.email = profile.value.email;
+  campusMenuOpen.value = false;
+  editProfileVisible.value = true;
+}
+
+function closeProfileEditor() {
+  editProfileVisible.value = false;
+  campusMenuOpen.value = false;
+}
+
+function toggleCampusMenu() {
+  campusMenuOpen.value = !campusMenuOpen.value;
+}
+
+function pickCampus(campus) {
+  profileDraft.campus = campus;
+  campusMenuOpen.value = false;
+}
+
+function handleAvatarUpdated(newAvatarUrl) {
+  profile.value.avatarUrl = newAvatarUrl;
+}
+
+async function handleSaveProfile() {
+  if (submitLocked.value) return;
+
+  if (!profileDraft.nickname.trim() || !profileDraft.campus) {
+    showFeedback("error", "请完整填写昵称和校区后再保存。");
+    return;
+  }
+
+  const success = await updateProfileAction({
+    nickname: profileDraft.nickname.trim(),
+    campus: profileDraft.campus,
+    email: profileDraft.email.trim(),
+  });
+
+  if (success) {
+    profile.value.nickname = profileDraft.nickname.trim();
+    profile.value.campus = profileDraft.campus;
+    profile.value.email = profileDraft.email.trim();
+    closeProfileEditor();
+  }
 }
 
 /**
@@ -256,7 +318,7 @@ watch(userId, () => {
               v-else
               class="primary-button"
               type="button"
-              @click="editProfile"
+              @click="openProfileEditor"
             >
               编辑资料
             </button>
@@ -334,6 +396,95 @@ watch(userId, () => {
     </section>
   </PageLayout>
     <BackToTop />
+
+    <Teleport to="body">
+      <div
+        v-if="editProfileVisible"
+        class="overlay"
+        @click.self="closeProfileEditor"
+      >
+        <section class="modal">
+          <h3>编辑个人资料</h3>
+
+          <AvatarSelector
+            :nickname="profile.nickname"
+            :avatar-url="profile.avatarUrl"
+            :user-id="profile.userId"
+            @avatar-updated="handleAvatarUpdated"
+          />
+
+          <label class="field-row">
+            <span class="field-label">昵称</span>
+            <input
+              v-model="profileDraft.nickname"
+              class="field-input"
+              type="text"
+              placeholder="请输入昵称"
+            />
+          </label>
+
+          <div class="field-row field-row--select">
+            <span class="field-label">校区</span>
+            <button
+              class="select-trigger"
+              type="button"
+              @click="toggleCampusMenu"
+            >
+              <span>{{ profileDraft.campus || "请选择校区" }}</span>
+              <span
+                :class="['triangle', { 'triangle--open': campusMenuOpen }]"
+                aria-hidden="true"
+              ></span>
+            </button>
+            <ul v-show="campusMenuOpen" class="select-menu">
+              <li
+                v-for="campus in campusOptions"
+                :key="campus"
+                class="select-item"
+                @click="pickCampus(campus)"
+              >
+                {{ campus }}
+              </li>
+            </ul>
+          </div>
+
+          <label class="field-row">
+            <span class="field-label">邮箱</span>
+            <input
+              v-model="profileDraft.email"
+              class="field-input"
+              type="email"
+              placeholder="请输入邮箱"
+            />
+          </label>
+
+          <div
+            v-if="feedback.text"
+            :class="['feedback', `feedback--${feedback.type}`]"
+          >
+            {{ feedback.text }}
+          </div>
+
+          <div class="modal-actions">
+            <button
+              class="secondary-button"
+              type="button"
+              @click="closeProfileEditor"
+            >
+              取消
+            </button>
+            <button
+              class="primary-button"
+              type="button"
+              :disabled="submitLocked"
+              @click="handleSaveProfile"
+            >
+              保存
+            </button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
 </template>
 
 <style scoped>
@@ -472,5 +623,179 @@ watch(userId, () => {
   color: var(--text-inverse);
   border-color: var(--color-primary-hover);
   background: var(--color-primary);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-mask);
+  display: grid;
+  place-items: center;
+  z-index: 120;
+  padding: 14px;
+}
+
+.modal {
+  width: min(520px, 100%);
+  background: var(--surface-card-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  padding: 20px;
+  box-shadow: var(--shadow-strong);
+  backdrop-filter: blur(10px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal h3 {
+  margin: 0;
+}
+
+.field-row {
+  display: grid;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+
+.field-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 0 16px;
+  font-size: 0.98rem;
+  color: var(--color-heading);
+  background: var(--bg-card);
+  outline: none;
+}
+
+.field-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.field-row--select {
+  position: relative;
+}
+
+.select-trigger {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 0.98rem;
+  color: var(--color-heading);
+  cursor: pointer;
+}
+
+.triangle {
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 6px 0 6px 8px;
+  border-color: transparent transparent transparent var(--color-text);
+  transition: transform 0.2s ease;
+  transform-origin: center;
+}
+
+.triangle--open {
+  transform: rotate(90deg);
+}
+
+.select-menu {
+  position: absolute;
+  top: 82px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line-default);
+  border-radius: 14px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-panel);
+  z-index: 8;
+  overflow: hidden;
+}
+
+.select-item {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-default);
+  cursor: pointer;
+}
+
+.select-item:last-child {
+  border-bottom: 0;
+}
+
+.select-item:hover {
+  background: var(--color-primary-soft);
+}
+
+.primary-button,
+.secondary-button {
+  min-height: 48px;
+  border-radius: 999px;
+  padding: 0 20px;
+  border: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button {
+  color: var(--text-inverse);
+  background: linear-gradient(
+    135deg,
+    var(--color-primary) 0%,
+    var(--color-primary-hover) 100%
+  );
+}
+
+.secondary-button {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+}
+
+.primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.feedback {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.feedback--success {
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--success-text);
+}
+
+.feedback--error {
+  background: var(--error-soft);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
 }
 </style>
