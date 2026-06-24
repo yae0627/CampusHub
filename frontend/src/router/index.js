@@ -107,12 +107,6 @@ const routes = [
   {
     path: "/admin",
     name: "admin",
-    component: () => import("../views/PlaceholderView.vue"),
-    meta: { title: "管理员页面" },
-  },
-  {
-    path: "/admin",
-    name: "admin",
     component: () => import("../views/AdminView.vue"),
     meta: { title: "管理中心", requiresAdmin: true },
   },
@@ -127,6 +121,26 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+});
+
+router.beforeEach((to, _from, next) => {
+  if (to.meta.requiresAdmin) {
+    const raw = localStorage.getItem("campushub_user");
+    if (raw) {
+      try {
+        const user = JSON.parse(raw);
+        if (user.isAdmin || user.identity === "ADMIN") {
+          next();
+          return;
+        }
+      } catch {
+        // fall through to redirect
+      }
+    }
+    next("/home");
+    return;
+  }
+  next();
 });
 
 export default router;
