@@ -228,7 +228,7 @@ async function fetchMe() {
     const data = response.data;
     user.nickname = data.nickname || "校园用户";
     user.identity = toChineseIdentity(data.identity) || "普通用户";
-    isAdmin.value = data.isAdmin === true;
+    isAdmin.value = data.identity === "ADMIN";
     user.campus = toChineseCampus(data.campus) || "未设置";
     user.email = data.email || "未设置邮箱";
     user.avatarUrl = data.avatarUrl || "";
@@ -671,6 +671,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 18px;
+  flex-shrink: 0;
 }
 
 .avatar-container {
@@ -740,6 +741,7 @@ hr {
   flex-wrap: wrap;
   gap: 10px;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .nav-item {
